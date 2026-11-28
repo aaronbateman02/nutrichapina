@@ -183,6 +183,14 @@ router.post('/plans/assign', async (req, res) => {
   const slots = await query<{ day: number; slot: string; recipe_revision_id: string; servings: number }>(
     'SELECT day,slot,recipe_revision_id,servings FROM program_day_slots WHERE program_version_id=$1', [p.data.program_version_id]);
   const plan = await query<{ id: string }>("INSERT INTO client_plans(client_id,revision,status) VALUES ($1,1,'active') RETURNING id", [p.data.client_id]);
+  // Staff assignment itself grants open-ended program access. source_order_id
+  // stays NULL here: that column is FK-bound to orders (purchase grants carry
+  // the order id); the assignment itself is recorded in plan_approval_events.
+  // Reads below require a live entitlement.
+  await query(
+    `INSERT INTO entitlements(client_id,kind,source_order_id,valid_from,valid_to)
+     VALUES ($1,'program_access',NULL,now(),NULL)`,
+    [p.data.client_id]);
   for (const s of slots.rows) {
     await query('INSERT INTO client_plan_meals(plan_id,day,slot,recipe_revision_id,servings) VALUES ($1,$2,$3,$4,$5)',
       [plan.rows[0].id, s.day, s.slot, s.recipe_revision_id, s.servings]);

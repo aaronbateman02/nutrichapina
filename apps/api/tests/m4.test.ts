@@ -236,4 +236,20 @@ describe('M4 customer experience', () => {
     expect(Array.isArray(prog.body.data.completions)).toBe(true);
     expect((await agentB.get(`/api/v1/staff/clients/${custA}/intake`)).status).toBe(403);
   });
+
+  it('T29 expired or revoked program access closes plan and recipe reads', async () => {
+    const cust = await loginAs('m4custA@example.com', 'cust-pass-123');
+    expect((await cust.get(`/api/v1/me/plans/${planA}`)).status).toBe(200);
+    // expire the entitlement: detail + recipe go dark, list still shows the plan
+    await pool.query("UPDATE entitlements SET valid_to=now() - interval '1 day' WHERE client_id=$1 AND kind='program_access'", [custA]);
+    expect((await cust.get(`/api/v1/me/plans/${planA}`)).status).toBe(404);
+    expect((await cust.get(`/api/v1/me/recipes/${revClean}`)).status).toBe(404);
+    expect((await cust.get('/api/v1/me/plans')).status).toBe(200);
+    // revoke entirely (cancellation): still dark
+    await pool.query("DELETE FROM entitlements WHERE client_id=$1 AND kind='program_access'", [custA]);
+    expect((await cust.get(`/api/v1/me/plans/${planA}`)).status).toBe(404);
+    // restore access the way a new assignment would (NULL source = staff grant)
+    await pool.query("INSERT INTO entitlements(client_id,kind,source_order_id,valid_from,valid_to) VALUES ($1,'program_access',NULL,now(),NULL)", [custA]);
+    expect((await cust.get(`/api/v1/me/plans/${planA}`)).status).toBe(200);
+  });
 });

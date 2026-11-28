@@ -70,9 +70,20 @@ router.get('/plans', async (req, res) => {
   res.json({ data: rows, error: null, request_id: req.id });
 });
 
+// Program access derives from a live program_access entitlement (purchase or
+// staff assignment). Expired or revoked access reads as not_found: the plan
+// and its recipes become unreachable without deleting history.
+async function hasProgramAccess(clientId: string): Promise<boolean> {
+  const r = await query(
+    `SELECT 1 FROM entitlements WHERE client_id=$1 AND kind='program_access'
+     AND (valid_to IS NULL OR valid_to > now()) LIMIT 1`, [clientId]);
+  return !!r.rowCount;
+}
+
 router.get('/plans/:id', async (req, res) => {
   const plan = await query('SELECT id,revision,status,created_at FROM client_plans WHERE id=$1 AND client_id=$2', [req.params.id, req.user!.id]);
   if (!plan.rowCount) return fail(req, 'not_found', 404, res);
+  if (!(await hasProgramAccess(req.user!.id))) return fail(req, 'not_found', 404, res);
   const meals = await query(
     `SELECT m.day,m.slot,m.servings,m.recipe_revision_id,rr.revision,c.locale,c.title
      FROM client_plan_meals m JOIN recipe_revisions rr ON rr.id=m.recipe_revision_id
@@ -91,6 +102,7 @@ router.get('/recipes/:revisionId', async (req, res) => {
     `SELECT 1 FROM client_plan_meals m JOIN client_plans p ON p.id=m.plan_id
      WHERE p.client_id=$1 AND m.recipe_revision_id=$2 LIMIT 1`, [req.user!.id, req.params.revisionId]);
   if (!assigned.rowCount) return fail(req, 'forbidden', 403, res);
+  if (!(await hasProgramAccess(req.user!.id))) return fail(req, 'not_found', 404, res);
   const contents = await query('SELECT locale,title,description,steps FROM recipe_contents WHERE revision_id=$1', [req.params.revisionId]);
   const items = await query(
     `SELECT ri.quantity,ri.unit,ri.optional,i.canonical_name,t.name
