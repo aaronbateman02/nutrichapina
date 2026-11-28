@@ -11,6 +11,12 @@ router.use(requireRole('administrator', 'dietitian'));
 const fail = (req: { locale: 'en' | 'es' }, code: string, status: number, res: { status: (n: number) => { json: (b: unknown) => void } }) =>
   res.status(status).json({ data: null, error: { code, message: msg(code, req.locale) }, request_id: (req as unknown as { id: string }).id });
 
+async function requireClientScope(viewerId: string, viewerRoles: string[], clientId: string): Promise<boolean> {
+  if (viewerRoles.includes('administrator')) return true;
+  const a = await query('SELECT 1 FROM client_profiles WHERE user_id=$1 AND primary_professional_id=$2', [clientId, viewerId]);
+  return !!a.rowCount;
+}
+
 async function scopeClientList(viewerId: string, viewerRoles: string[]): Promise<{ rows: Record<string, unknown>[] }> {
   if (viewerRoles.includes('administrator')) {
     const r = await query(
@@ -65,6 +71,38 @@ router.post('/clients', requireRole('administrator'), async (req, res) => {
   // Consume any pending verification token path: none issued for staff-created accounts.
   await audit(req.user!.id, 'client', id, 'staff_create');
   res.status(201).json({ data: { id }, error: null, request_id: req.id });
+});
+
+// Client detail slices for the console (enrollments, intake, progress).
+// Same scope rule as /clients/:id: admins see all, dietitians see assigned.
+router.get('/clients/:id/intake', async (req, res) => {
+  const id = req.params.id;
+  if (!(await requireClientScope(req.user!.id, req.user!.roles, id))) return fail(req, 'forbidden', 403, res);
+  const r = await query('SELECT goals,food_likes,food_dislikes,allergies,cultural_prefs,household_notes,updated_at FROM client_intake WHERE client_id=$1', [id]);
+  await audit(req.user!.id, 'client', id, 'view_intake');
+  res.json({ data: r.rows[0] ?? null, error: null, request_id: req.id });
+});
+
+router.get('/clients/:id/plans', async (req, res) => {
+  const id = req.params.id;
+  if (!(await requireClientScope(req.user!.id, req.user!.roles, id))) return fail(req, 'forbidden', 403, res);
+  const plans = await query('SELECT id,revision,status,created_at FROM client_plans WHERE client_id=$1 ORDER BY created_at DESC LIMIT 20', [id]);
+  const out = [];
+  for (const p of plans.rows as { id: string; revision: number; status: string; created_at: string }[]) {
+    const meals = await query('SELECT day,slot,servings,recipe_revision_id FROM client_plan_meals WHERE plan_id=$1 ORDER BY day,slot', [p.id]);
+    out.push({ plan: p, meals: meals.rows });
+  }
+  await audit(req.user!.id, 'client', id, 'view_plans');
+  res.json({ data: out, error: null, request_id: req.id });
+});
+
+router.get('/clients/:id/progress', async (req, res) => {
+  const id = req.params.id;
+  if (!(await requireClientScope(req.user!.id, req.user!.roles, id))) return fail(req, 'forbidden', 403, res);
+  const completions = await query('SELECT plan_id,day,slot,completed_at FROM meal_completions WHERE client_id=$1 ORDER BY completed_at DESC LIMIT 200', [id]);
+  const reflections = await query('SELECT week_start,mood,body,created_at FROM habit_reflections WHERE client_id=$1 ORDER BY week_start DESC LIMIT 52', [id]);
+  await audit(req.user!.id, 'client', id, 'view_progress');
+  res.json({ data: { completions: completions.rows, reflections: reflections.rows }, error: null, request_id: req.id });
 });
 
 export default router;

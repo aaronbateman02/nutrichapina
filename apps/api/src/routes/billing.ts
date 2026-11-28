@@ -134,6 +134,18 @@ function verifyStripeSignature(raw: Buffer, header: string | undefined, secret: 
 
 export const webhookRouter = Router();
 
+// Public catalog: published package versions only. Prices shown are the draft
+// catalog (owner decisions D02/D03); nothing is purchasable without checkout,
+// which remains mock-gated.
+export const publicRouter = Router();
+
+publicRouter.get('/public/packages', async (req, res) => {
+  const r = await query(
+    `SELECT id,product_type,duration_days,credit_grant,price_minor,currency,locale_data
+     FROM package_versions WHERE sale_status='published' ORDER BY price_minor NULLS LAST LIMIT 50`);
+  res.json({ data: r.rows, error: null, request_id: req.id });
+});
+
 webhookRouter.post('/webhooks/stripe', async (req, res) => {
   const mode = billMode();
   let evt: { id: string; type: string; data?: { object?: Record<string, unknown> } };
