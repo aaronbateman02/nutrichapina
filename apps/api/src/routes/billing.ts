@@ -34,12 +34,16 @@ async function fulfillOrder(orderId: string): Promise<void> {
     ? (await query<{ duration_days: number | null; credit_grant: number }>('SELECT duration_days,credit_grant FROM package_versions WHERE id=$1', [order.package_version_id])).rows[0]
     : null;
   await query("UPDATE orders SET state='paid' WHERE id=$1", [orderId]);
-  await query(
-    `INSERT INTO entitlements(client_id,kind,source_order_id,valid_from,valid_to)
-     VALUES ($1,'program_access',$2,now(),now() + make_interval(days => $3::int))
-     ON CONFLICT (client_id,kind,source_order_id) DO NOTHING`,
-    [order.client_id, orderId, pv?.duration_days ?? null],
-  );
+  // Program access only for packages that include program time. Credit-only
+  // top-ups grant credits without touching program access.
+  if (pv?.duration_days != null) {
+    await query(
+      `INSERT INTO entitlements(client_id,kind,source_order_id,valid_from,valid_to)
+       VALUES ($1,'program_access',$2,now(),now() + make_interval(days => $3::int))
+       ON CONFLICT (client_id,kind,source_order_id) DO NOTHING`,
+      [order.client_id, orderId, pv.duration_days],
+    );
+  }
   if ((pv?.credit_grant ?? 0) > 0) {
     await query('INSERT INTO credit_grants(client_id,source,amount,policy_snapshot) VALUES ($1,$2,$3,$4)',
       [order.client_id, `order:${orderId}`, pv!.credit_grant, JSON.stringify({ minutes_per_credit: 30 })]);
@@ -150,8 +154,20 @@ webhookRouter.post('/webhooks/stripe', async (req, res) => {
   const mode = billMode();
   let evt: { id: string; type: string; data?: { object?: Record<string, unknown> } };
   if (mode === 'mock') {
+    // Mock webhooks are a staging-only test double (never prod: no API exists
+    // there at all). Even in mock, the caller must own the order (or be staff):
+    // completing someone else's checkout must not be triggerable by customers.
     const p = z.object({ id: z.string().min(1).max(120), type: z.string().min(1).max(120), data: z.object({ object: z.record(z.string(), z.unknown()) }).optional() }).safeParse(req.body);
     if (!p.success) return fail(req, 'invalid_input', 422, res);
+    const obj = (p.data.data?.object ?? {}) as Record<string, unknown>;
+    const meta = obj.metadata as Record<string, unknown> | undefined;
+    const orderId = (meta?.order_id as string | undefined) ?? (obj.id as string | undefined);
+    if (orderId) {
+      const own = await query<{ client_id: string }>('SELECT client_id FROM orders WHERE id::text=$1 OR stripe_checkout_session_id=$1', [orderId]);
+      if (own.rowCount && own.rows[0].client_id !== (req.user?.id ?? null) && !(req.user?.roles.includes('administrator') || req.user?.roles.includes('dietitian'))) {
+        return fail(req, 'forbidden', 403, res);
+      }
+    }
     evt = { id: p.data.id, type: p.data.type, data: p.data.data as { object: Record<string, unknown> } | undefined };
   } else {
     const secret = process.env.STRIPE_WEBHOOK_SECRET || '';

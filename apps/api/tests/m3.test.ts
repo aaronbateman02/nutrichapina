@@ -42,6 +42,7 @@ beforeAll(async () => {
   await resetDb();
   await seedUser('m3admin@example.com', 'admin-pass-123', ['administrator']);
   custId = await seedUser('m3cust@example.com', 'cust-pass-123', ['customer']);
+  await seedUser('m3other@example.com', 'other-pass-123', ['customer']);
   await seedUser('m3support@example.com', 'support-pass-123', ['support']);
   process.env.STRIPE_MODE = 'mock';
 });
@@ -81,7 +82,7 @@ describe('M3 mock checkout + entitlements', () => {
     const orderId = co.body.data.order_id as string;
     const sessionId = co.body.data.session_id as string;
     const evt = { id: 'evt_test_001', type: 'checkout.session.completed', data: { object: { id: sessionId, metadata: { order_id: orderId } } } };
-    const w1 = await request(app).post('/api/v1/webhooks/stripe').send(evt);
+    const w1 = await cust.post('/api/v1/webhooks/stripe').send(evt);
     expect(w1.status).toBe(200);
     expect(w1.body.data.duplicate).toBe(false);
     const count = async (sql: string, ...params: unknown[]): Promise<string> => {
@@ -95,7 +96,7 @@ describe('M3 mock checkout + entitlements', () => {
     const o = await pool.query<{ state: string }>('SELECT state FROM orders WHERE id=$1', [orderId]);
     expect(o.rows[0].state).toBe('paid');
     // duplicate delivery: no double grants
-    const w2 = await request(app).post('/api/v1/webhooks/stripe').send(evt);
+    const w2 = await cust.post('/api/v1/webhooks/stripe').send(evt);
     expect(w2.status).toBe(200);
     expect(w2.body.data.duplicate).toBe(true);
     expect(await count('SELECT COUNT(*) AS n FROM entitlements WHERE client_id=$1 AND kind=$2', custId, 'program_access')).toBe('1');
@@ -103,7 +104,7 @@ describe('M3 mock checkout + entitlements', () => {
     // failed payment grants nothing
     const co2 = await cust.post('/api/v1/billing/checkout').send({ package_version_id: pub });
     const order2 = co2.body.data.order_id as string;
-    const wf = await request(app).post('/api/v1/webhooks/stripe').send({
+    const wf = await cust.post('/api/v1/webhooks/stripe').send({
       id: 'evt_test_002', type: 'payment_intent.payment_failed',
       data: { object: { id: 'pi_x', metadata: { order_id: order2 } } },
     });
@@ -111,6 +112,12 @@ describe('M3 mock checkout + entitlements', () => {
     const o2 = await pool.query<{ state: string }>('SELECT state FROM orders WHERE id=$1', [order2]);
     expect(o2.rows[0].state).toBe('failed');
     expect(await count('SELECT COUNT(*) AS n FROM invoices WHERE client_id=$1', custId)).toBe('1');
+    // cross-customer and anonymous completion attempts are refused
+    const other = await loginAs('m3other@example.com', 'other-pass-123');
+    const xcust = await cust.post('/api/v1/billing/checkout').send({ package_version_id: pub });
+    const xevt = { id: 'evt_test_003', type: 'checkout.session.completed', data: { object: { id: xcust.body.data.session_id, metadata: { order_id: xcust.body.data.order_id } } } };
+    expect((await other.post('/api/v1/webhooks/stripe').send(xevt)).status).toBe(403);
+    expect((await request(app).post('/api/v1/webhooks/stripe').send(xevt)).status).toBe(403);
   });
 
   it('T22 refunds default to manual review with no auto-revoke', async () => {

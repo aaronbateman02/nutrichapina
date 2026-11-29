@@ -11,6 +11,7 @@ import catalogRoutes from './routes/catalog.js';
 import programRoutes from './routes/programs.js';
 import importRoutes from './routes/imports.js';
 import { billingRouter, webhookRouter, publicRouter } from './routes/billing.js';
+import staffSched, { custSched } from './routes/scheduling.js';
 import debugRoutes from './routes/debug.js';
 
 declare global {
@@ -72,7 +73,9 @@ export function buildApp(): express.Express {
   app.use('/api/v1/auth', authRoutes);
   app.use('/api/v1/me', meRoutes);
   app.use('/api/v1/me', customerRoutes);
+  app.use('/api/v1/me', custSched);
   app.use('/api/v1/staff', staffRoutes);
+  app.use('/api/v1/staff', staffSched);
   app.use('/api/v1/staff', catalogRoutes);
   app.use('/api/v1/staff', programRoutes);
   app.use('/api/v1/staff', importRoutes);
