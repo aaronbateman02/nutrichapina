@@ -106,6 +106,7 @@
     progReflect:'Weekly reflection',progMood:'How was your week?',progSave:'Save reflection',progSaved:'Reflection saved',progPast:'Past reflections',
     prefIntake:'Your foods & sensitivities',prefGoals:'Goals (comma-separated)',prefSaveIntake:'Save food profile',
     signIn:'Sign in',signUp:'Create account',email:'Email',password:'Password (10+ characters)',noAccount:'New here? Create an account',haveAccount:'Already have an account? Sign in',verifyNotice:'Account created. Check your email for the verification link, then sign in. (Staging: no real email is sent.)',authFail:'Sign in failed. Check your email and password.',regFail:'Could not create the account. Maybe it already exists.',signOut:'Sign out',
+    conCredits:'Consultation credits',conAvail:'available',conHeld:'reserved',conUsed:'used',conIntroOk:'Free 15-minute introduction available',conIntroUsed:'Introduction already redeemed',conBook:'Book a consultation',conKind:'Type',conPaid:'Paid consultation',conIntroFree:'Free introduction (15 min)',conDur:'Duration',conProv:'Dietitian',conFrom:'From',conTo:'To',conFind:'Find times',conSlots:'Available times',conNoSlots:'No times in this range — try other dates.',conReserve:'Reserve',conNeed:'credits',conAfter:'left after booking',conUpcoming:'Upcoming',conHistory:'History',conCancel:'Cancel',conResched:'Change time…',conPickNew:'Choose a new time for',conPickCancel:'Keep current time',conNone:'No appointments yet.',conNotes:'Messages',conLocal:'Times shown in your local time.',conBooked:'Reserved — see you then!',conCancelled:'Canceled — credits released.',conMoved:'Moved to the new time.',conNoCredits:'Not enough credits for that length.',conTopup:'Need more time? Add credits in My services.',conMin:'min',stRequested:'Requested',stConfirmed:'Confirmed',stCompleted:'Completed',stCanceled:'Canceled',stNoShow:'Missed',conPast:'Past',
   };
   const es={
     demo:'Demostración interactiva',navLabel:'TU ESPACIO',overview:'Inicio',myPlan:'Mi menú',groceries:'Compras',consultations:'Consultas',services:'Mis servicios',progress:'Mi progreso',preferences:'Preferencias',
@@ -157,6 +158,7 @@
     progReflect:'Reflexión semanal',progMood:'¿Cómo estuvo tu semana?',progSave:'Guardar reflexión',progSaved:'Reflexión guardada',progPast:'Reflexiones pasadas',
     prefIntake:'Tus comidas y sensibilidades',prefGoals:'Metas (separadas por comas)',prefSaveIntake:'Guardar perfil',
     signIn:'Entrar',signUp:'Crear cuenta',email:'Correo',password:'Contraseña (10+ caracteres)',noAccount:'¿Nueva aquí? Crea una cuenta',haveAccount:'¿Ya tienes cuenta? Entra',verifyNotice:'Cuenta creada. Revisa tu correo para el enlace de verificación y entra. (En staging no se envía correo real.)',authFail:'No se pudo entrar. Revisa tu correo y contraseña.',regFail:'No se pudo crear la cuenta. Quizá ya existe.',signOut:'Cerrar sesión',
+    conCredits:'Créditos de consulta',conAvail:'disponibles',conHeld:'reservados',conUsed:'usados',conIntroOk:'Presentación gratuita de 15 min disponible',conIntroUsed:'Presentación ya utilizada',conBook:'Agendar una consulta',conKind:'Tipo',conPaid:'Consulta pagada',conIntroFree:'Presentación gratuita (15 min)',conDur:'Duración',conProv:'Nutricionista',conFrom:'Desde',conTo:'Hasta',conFind:'Buscar horarios',conSlots:'Horarios disponibles',conNoSlots:'Sin horarios en este rango — prueba otras fechas.',conReserve:'Reservar',conNeed:'créditos',conAfter:'restantes tras reservar',conUpcoming:'Próximas',conHistory:'Historial',conCancel:'Cancelar',conResched:'Cambiar hora…',conPickNew:'Elige una nueva hora para',conPickCancel:'Mantener hora actual',conNone:'Aún no hay citas.',conNotes:'Mensajes',conLocal:'Horarios en tu hora local.',conBooked:'¡Reservada — nos vemos pronto!',conCancelled:'Cancelada — créditos liberados.',conMoved:'Cambiada a la nueva hora.',conNoCredits:'Créditos insuficientes para esa duración.',conTopup:'¿Necesitas más tiempo? Agrega créditos en Mis servicios.',conMin:'min',stRequested:'Solicitada',stConfirmed:'Confirmada',stCompleted:'Completada',stCanceled:'Cancelada',stNoShow:'No asistió',conPast:'Anteriores',
   };
   const initial = () => ({mode:'guided',route:'overview',obStep:1,day:0,cadence:'weekly',segment:0,meals:JSON.parse(JSON.stringify(defaultMeals)),done:{},pantry:['oliveoil'],checked:{},requests:[],mood:{},household:3,cookingTime:'30',complexity:'comfortable',budget:120,store:'other',sidebarOpen:false});
   let loaded={}; try { loaded=JSON.parse(localStorage.getItem(STORE)||'{}')||{}; } catch(_){}
@@ -276,7 +278,7 @@
   };
   const modalHTML=()=>{if(!modal)return '';if(modal.type==='server-recipe')return serverRecipeModal(modal.rev);if(modal.type==='server-swap')return serverSwapModal();if(modal.type==='recipe')return recipeModal();if(modal.type==='swap')return `<div class="modal-shade" id="modal-overlay"><div class="modal" role="dialog" aria-modal="true" aria-label="${t('modalSwap')}"><div class="modal-head"><h2>${t('modalSwap')}</h2><button class="close" data-action="close-modal" aria-label="${t('close')}">×</button></div><p class="sub" style="margin:12px 0 21px">${t('modalSwapCopy')}</p>${Object.entries(recipes).filter(([id,r])=>r.slot===modal.slot).map(([id,r])=>`<button class="swap-option" data-action="choose-recipe" data-id="${id}">${mealFigure(modal.slot,id)}<span><strong>${recipeName(id)}</strong><small>${r.mins} ${t('recipeMinutes')} · ${esc(pick(r.desc[0],r.desc[1]))}</small></span>${state.meals[state.day][modal.slot]===id?icon('check'):''}</button>`).join('')}</div></div>`;
     return `<div class="modal-shade" id="modal-overlay"><div class="modal" role="dialog" aria-modal="true" aria-label="${t('notConnected')}"><div class="modal-head"><h2>${modal.type==='credits'?t('buyCredits'):t('notConnected')}</h2><button class="close" data-action="close-modal" aria-label="${t('close')}">×</button></div><p class="sub" style="margin:18px 0">${modal.type==='credits'?t('buyCreditsBody'):t('notConnectedBody')}</p><button class="btn btn-light" data-action="close-modal">${t('close')}</button></div></div>`;};
-  const pages={overview,onboarding,login,register,myPlan:menu,groceries,consultations,services:(...a)=>window.__ncAccount?serverServices():services(...a),progress:(...a)=>window.__ncAccount?serverProgress():progress(...a),preferences:(...a)=>window.__ncAccount?serverPreferences():preferences(...a)};
+  const pages={overview,onboarding,login,register,myPlan:menu,groceries,consultations:(...a)=>window.__ncAccount?serverConsult():consultations(...a),services:(...a)=>window.__ncAccount?serverServices():services(...a),progress:(...a)=>window.__ncAccount?serverProgress():progress(...a),preferences:(...a)=>window.__ncAccount?serverPreferences():preferences(...a)};
   function render(){document.documentElement.lang=lang;document.title=`${t(state.route)} · Nutri Chapina`;document.getElementById('app').innerHTML=`<div class="app">${header()}${(pages[state.route]||overview)()}${footer()}</div>${modalHTML()}`;const date=document.getElementById('session-date');if(date){const x=new Date();x.setHours(12,0,0,0);date.min=`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`;} }
   function toast(s){const node=document.getElementById('toast');node.textContent=s;node.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>node.classList.remove('show'),3000);}
   function setRoute(route){if(!pages[route])return;state.route=route;state.sidebarOpen=false;modal=null;save();render();window.scrollTo({top:0,behavior:'instant'});}
@@ -316,7 +318,7 @@
     if(action==='credits-info'){modal={type:'credits'};render();return;}
     if(action==='close-modal'){modal=null;render();return;}
     if(action==='go-login'){state.route='login';modal=null;save();render();return;}
-    if(action==='go-logout'){try{await sj('/api/v1/auth/logout',{method:'POST'})}catch(e){}window.__ncAccount=null;window.__ncPlan=null;window.__ncIntake=null;window.__ncIntakeDraft=null;window.__ncPending=null;window.__ncGroceries=null;state.route='overview';save();render();return;}
+    if(action==='go-logout'){try{await sj('/api/v1/auth/logout',{method:'POST'})}catch(e){}window.__ncAccount=null;window.__ncPlan=null;window.__ncIntake=null;window.__ncIntakeDraft=null;window.__ncPending=null;window.__ncGroceries=null;window.__ncCon=null;state.route='overview';save();render();return;}
     if(action==='go-register'){state.route='register';modal=null;save();render();return;}
     if(action==='ob-goal'){const d=obDraft();const v=el.dataset.val;const ci=document.getElementById('ob-cultural');if(ci)d.cultural=ci.value;const ix=d.goals.indexOf(v);if(ix>=0)d.goals.splice(ix,1);else d.goals.push(v);render();return;}
     if(action==='ob-next'){const st=Number(el.dataset.step)||1;const d=obDraft();
@@ -351,6 +353,19 @@
     }catch(e){toast('Error')}return;}
     if(action==='srv-copy'){const G=window.__ncGroceries&&window.__ncGroceries.data;if(!G)return;const lines=[`Nutri Chapina · ${G.from_day}-${G.to_day}`,...(G.items||[]).filter(x=>Number(x.quantity)>0).map(x=>`${x.name} — ${x.quantity} ${x.unit}`)];const value=lines.join('\n');try{await navigator.clipboard.writeText(value);}catch(_){const a=document.createElement('textarea');a.value=value;document.body.append(a);a.select();document.execCommand('copy');a.remove();}toast(t('copySuccess'));return;}
     if(action==='srv-refl'){try{const m=document.getElementById('srv-mood');const b=document.getElementById('srv-refl');const r=await sj('/api/v1/me/reflections',{method:'POST',body:JSON.stringify({week_start:mondayOfWeek(new Date()),mood:m?m.value:'good',body:b?b.value:''})});if(r.ok){await reloadPlan();toast(t('progSaved'))}else toast((r.j&&r.j.error&&r.j.error.message)||'Error')}catch(e){toast('Error')}return;}
+    if(action==='con-find'){const C=conState();const gv=id=>{const n=document.getElementById(id);return n?n.value:''};
+      C.pid=gv('con-pid');C.kind=gv('con-kind');C.dur=C.kind==='intro'?15:Number(gv('con-dur')||30);C.from=gv('con-from');C.to=gv('con-to');
+      const dur=C.kind==='intro'?15:C.dur;
+      try{const r=await sj(`/api/v1/me/consultations/slots?provider_id=${encodeURIComponent(C.pid)}&from=${encodeURIComponent(C.from)}&to=${encodeURIComponent(C.to)}&duration_min=${dur}`);
+        if(r.ok&&r.j&&r.j.data){C.slots=(r.j.data.slots||[]).map(s=>({start_utc:s.start_utc,dur}));C.slotsKey=C.pid+C.from+C.to+dur;render();}
+        else{C.slots=[];render();toast((r.j&&r.j.error&&r.j.error.message)||'Error')}}catch(e){toast('Error')}return;}
+    if(action==='con-book'){const C=conState();const dur=C.kind==='intro'?15:C.dur;
+      try{const r=await sj('/api/v1/me/consultations/appointments',{method:'POST',body:JSON.stringify({provider_id:C.pid,start_utc:el.dataset.start,duration_min:dur,kind:C.kind,idempotency_key:(crypto.randomUUID?crypto.randomUUID():'con-'+Date.now()+'-'+Math.random().toString(16).slice(2))})});
+        if(r.ok){C.slots=[];await conRefresh();toast(t('conBooked'))}else toast((r.j&&r.j.error&&r.j.error.message)||t('conNoCredits'))}catch(e){toast('Error')}return;}
+    if(action==='con-cancel'){try{const r=await sj('/api/v1/me/consultations/appointments/'+encodeURIComponent(el.dataset.id)+'/cancel',{method:'POST',body:JSON.stringify({})});if(r.ok){await conRefresh();toast(t('conCancelled'))}else toast((r.j&&r.j.error&&r.j.error.message)||'Error')}catch(e){toast('Error')}return;}
+    if(action==='con-resched'){const C=conState();C.reschedId=el.dataset.id;const ap=C.appts.find(a=>a.id===C.reschedId);if(ap){const d=new Date(ap.start_utc);C.from=new Date(d.getTime()-3*86400000).toISOString().slice(0,10);C.to=new Date(d.getTime()+10*86400000).toISOString().slice(0,10);C.slots=[];}render();return;}
+    if(action==='con-resched-cancel'){conState().reschedId='';render();return;}
+    if(action==='con-resched-pick'){const C=conState();try{const r=await sj('/api/v1/me/consultations/appointments/'+encodeURIComponent(C.reschedId)+'/reschedule',{method:'POST',body:JSON.stringify({start_utc:el.dataset.start})});if(r.ok){C.reschedId='';C.slots=[];await conRefresh();toast(t('conMoved'))}else toast((r.j&&r.j.error&&r.j.error.message)||'Error')}catch(e){toast('Error')}return;}
     if(action==='remove-request'){state.requests.splice(Number(el.dataset.index),1);save();render();toast(t('requestRemoved'));return;}
     if(action==='switch-tier'){state.mode=el.dataset.mode;save();render();return;}
     if(action==='mood'){state.mood[state.day]=el.dataset.mood;save();render();toast(pick('Reflection saved','Reflexión guardada'));return;}
@@ -377,7 +392,7 @@
   // No API -> pure demo, unchanged. Server data never mixes with demo state.
   // M4 customer journey (staging only; demo mode untouched). Server data is
   // fetched on demand into window.__nc* caches; demo localStorage never mixes.
-  window.__ncIntake=null;window.__ncProgress={completions:[],reflections:[]};window.__ncAvailable=[];window.__ncPackages=[];window.__ncOrders=[];window.__ncEnts=[];window.__ncIntakeDraft=null;window.__ncPending=null;window.__ncPantry=[];window.__ncGroceries=null;
+  window.__ncIntake=null;window.__ncProgress={completions:[],reflections:[]};window.__ncAvailable=[];window.__ncPackages=[];window.__ncOrders=[];window.__ncEnts=[];window.__ncIntakeDraft=null;window.__ncPending=null;window.__ncPantry=[];window.__ncGroceries=null;window.__ncCon=null;
   async function sj(path,opts){
     try{
       const r=await fetch(path,Object.assign({credentials:'same-origin',headers:{'Content-Type':'application/json'}},opts||{}));
@@ -540,6 +555,60 @@
     <div class="card card-pad" style="margin-bottom:19px"><div class="card-head"><h2>${t('grocRange')}</h2></div><div class="pill-group">${[['weekly','onceWeek'],['three','everyThree'],['daily','daily']].map(([k,l])=>`<button class="pill ${state.cadence===k?'selected':''}" data-action="srv-cadence" data-val="${k}" aria-pressed="${state.cadence===k}">${t(l)}</button>`).join('')}</div></div>
     <section class="card card-pad"><div class="card-head"><div><h2>${t('needToShop')}</h2><p>${seg.label} · ${pick('serves household of','para un hogar de')} ${data?data.household_size:'…'}</p></div></div><div class="pill-group" style="margin-bottom:20px">${segs.map((p,i)=>`<button class="pill ${state.segment===i?'selected':''}" data-action="srv-segment" data-val="${i}">${p.label}</button>`).join('')}</div>
     ${data?(rows||`<div class="empty">${t('grocEmpty')}</div>`):`<div class="empty">${t('loading')}</div>`}<p class="tiny muted">${t('groceryNote')}</p></section>`;
+  }
+  // M5 consultations: server-backed booking. Demo (logged-out) view untouched.
+  function conState(){
+    if(!window.__ncCon){
+      const f=new Date(Date.now()+86400000),tt=new Date(Date.now()+14*86400000);
+      window.__ncCon={loaded:false,credits:null,appts:[],notes:[],providers:[],
+        kind:'paid',dur:30,pid:'',from:f.toISOString().slice(0,10),to:tt.toISOString().slice(0,10),
+        slots:[],slotsKey:'',reschedId:''};
+    }
+    return window.__ncCon;
+  }
+  async function conRefresh(){
+    if(!window.__ncAccount)return;
+    const C=conState();
+    try{
+      const [cr,ap,pr,no]=await Promise.all([
+        sj('/api/v1/me/consultations/credits'),
+        sj('/api/v1/me/consultations/appointments?scope=all'),
+        sj('/api/v1/me/consultations/providers'),
+        sj('/api/v1/me/consultations/notifications'),
+      ]);
+      if(cr.ok&&cr.j&&cr.j.data)C.credits=cr.j.data;
+      if(ap.ok&&Array.isArray(ap.j.data))C.appts=ap.j.data;
+      if(pr.ok&&Array.isArray(pr.j.data))C.providers=pr.j.data;
+      if(no.ok&&Array.isArray(no.j.data))C.notes=no.j.data;
+      if(!C.pid&&C.providers.length)C.pid=C.providers[0].id;
+      C.loaded=true;render();
+    }catch(e){}
+  }
+  function conStatus(s){return {requested:t('stRequested'),confirmed:t('stConfirmed'),completed:t('stCompleted'),canceled:t('stCanceled'),no_show:t('stNoShow')}[s]||s}
+  function fmtWhen(iso){try{return new Date(iso).toLocaleString(lang==='es'?'es-US':'en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}catch(e){return iso}}
+  function conCreditsNeeded(C){return C.kind==='intro'?0:Math.max(1,Math.ceil((Number(C.dur)||30)/30))}
+  function serverConsult(){
+    const C=conState();
+    if(!C.loaded){conRefresh();return `<div class="page-head"><div><p class="eyebrow">${t('consultationEyebrow')}</p><h1>${t('consultTitle')}</h1></div></div><div class="empty">${t('loading')}</div>`;}
+    const bal=C.credits&&C.credits.balance?C.credits.balance:{granted:0,held:0,used:0,available:0};
+    const intro=C.credits&&C.credits.intro?C.credits.intro:{eligible:false};
+    const need=conCreditsNeeded(C);
+    const upcoming=C.appts.filter(a=>['requested','confirmed'].includes(a.status)&&new Date(a.start_utc).getTime()>Date.now());
+    const past=C.appts.filter(a=>!upcoming.includes(a));
+    const slotRows=C.slots.map(s=>`<div class="shopping-row"><span>${fmtWhen(s.start_utc)} · ${C.kind==='intro'?pick('15 min free','15 min gratis'):s.dur+' '+t('conMin')+' · '+need+' '+t('conNeed')}</span><button class="btn" data-action="${C.reschedId?'con-resched-pick':'con-book'}" data-start="${esc(s.start_utc)}" ${C.kind!=='intro'&&bal.available<need?'disabled':''}>${C.reschedId?t('conResched'):t('conReserve')}</button></div>`).join('');
+    return `<div class="page-head"><div><p class="eyebrow">${t('consultationEyebrow')}</p><h1>${t('consultTitle')}</h1><p class="sub">${t('consultSub')}</p></div></div>
+    <div class="credit-box" style="margin-bottom:19px"><p class="eyebrow">${t('conCredits')}</p><div class="credit-num">${bal.available}<span style="font:400 16px var(--sans);color:#60745c"> ${t('conAvail')} · ${bal.held} ${t('conHeld')} · ${bal.used} ${t('conUsed')}</span></div><p class="small muted">${intro.eligible?t('conIntroOk'):t('conIntroUsed')}${C.kind!=='intro'&&bal.available<need?'<br>'+t('conNoCredits')+' '+t('conTopup'):''}</p></div>
+    ${C.reschedId?`<section class="card card-pad" style="margin-bottom:19px"><strong>${t('conPickNew')}</strong> ${fmtWhen((C.appts.find(a=>a.id===C.reschedId)||{}).start_utc||'')} <button class="inline-link" data-action="con-resched-cancel">${t('conPickCancel')}</button></section>`:''}
+    <div class="split"><section class="card card-pad"><div class="card-head"><div><h2>${t('conBook')}</h2><p>${t('conLocal')}</p></div></div>
+    <div class="field"><label>${t('conProv')}</label><select id="con-pid">${C.providers.map(p=>`<option value="${p.id}" ${p.id===C.pid?'selected':''}>${esc(p.display_name||p.id.slice(0,8))}</option>`).join('')||`<option value="">--</option>`}</select></div>
+    <div class="field"><label>${t('conKind')}</label><select id="con-kind">${options([['paid',t('conPaid')],['intro',t('conIntroFree')]],C.kind)}</select></div>
+    <div class="field" ${C.kind==='intro'?'hidden':''}><label>${t('conDur')}</label><select id="con-dur">${options([['30','30 '+t('conMin')+' · 1 '+t('conNeed')],['60','60 '+t('conMin')+' · 2 '+t('conNeed')],['90','90 '+t('conMin')+' · 3 '+t('conNeed')]],String(C.dur))}</select></div>
+    <div class="fields-two"><div class="field"><label>${t('conFrom')}</label><input id="con-from" type="date" value="${esc(C.from)}"></div><div class="field"><label>${t('conTo')}</label><input id="con-to" type="date" value="${esc(C.to)}"></div></div>
+    <button class="btn" data-action="con-find">${icon('calendar')} ${t('conFind')}</button>
+    <div style="margin-top:16px"><h3 class="section-title">${t('conSlots')}</h3>${slotRows||`<div class="empty">${t('conNoSlots')}</div>`}</div></section>
+    <aside><div class="card card-pad"><div class="card-head"><h2>${t('conUpcoming')}</h2></div>${upcoming.map(a=>`<div class="request-card"><strong>${fmtWhen(a.start_utc)}</strong> · ${a.kind==='intro'?t('conIntroFree'):Math.round((new Date(a.end_utc).getTime()-new Date(a.start_utc).getTime())/60000)+' '+t('conMin')}<br><span class="muted">${conStatus(a.status)}</span><br><button class="inline-link" data-action="con-resched" data-id="${a.id}">${t('conResched')}</button> <button class="inline-link" data-action="con-cancel" data-id="${a.id}">${t('conCancel')}</button></div>`).join('')||`<div class="empty">${t('conNone')}</div>`}</div>
+    <div class="card card-pad" style="margin-top:19px"><div class="card-head"><h2>${t('conHistory')}</h2></div>${past.map(a=>`<div class="request-card"><strong>${fmtWhen(a.start_utc)}</strong> · ${conStatus(a.status)}</div>`).join('')||`<div class="empty">${t('conNone')}</div>`}</div>
+    <div class="card card-pad" style="margin-top:19px"><div class="card-head"><h2>${t('conNotes')}</h2></div>${C.notes.slice(0,5).map(n=>`<div class="request-card"><strong>${esc(n.subject)}</strong><br>${esc(n.body)}</div>`).join('')||`<div class="empty">${t('noRequests')}</div>`}</div></aside></div>`;
   }
   function serverSwapModal(){
     const opts=(window.__ncAvailable||[]).map(r=>`<button class="swap-option" data-action="srv-swap-pick" data-id="${r.revision_id}"><span><strong>${esc(r.title)}</strong></span></button>`).join('');
