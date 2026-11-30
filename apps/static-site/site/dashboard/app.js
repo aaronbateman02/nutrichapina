@@ -544,10 +544,19 @@
     if(!window.__ncReady){return loadingView();}
     const packs=window.__ncPackages||[];
     const paidByVersion={};(window.__ncOrders||[]).forEach(o=>{if(o.state==='paid'&&o.package_version_id)paidByVersion[o.package_version_id]=o;});
-    const cards=packs.map(p=>{const owned=!!paidByVersion[p.id];const topup=p.duration_days==null;return `<section class="card service-card ${owned?'active':''}"><p class="eyebrow">${p.product_type==='recurring'?pick('SUBSCRIPTION','SUSCRIPCIÓN'):pick('ONE-TIME','PAGO ÚNICO')}</p><h2>${esc(pkgName(p))}</h2><p>${esc((((p.locale_data||{}).en||{}).description)||'')}</p><div class="service-points"><div>${icon('check')} ${p.duration_days||'—'} ${pick('days of access','días de acceso')}</div><div>${icon('check')} ${(p.credit_grant||0)} ${pick('consultation credits','créditos de consulta')}</div></div><div class="credit-num" style="margin:12px 0">${esc(money(p.price_minor,p.currency))}</div>${owned?`<span class="pill">${t('svcCurrent')}</span>`:`<button class="btn" data-action="svc-choose" data-id="${p.id}">${t('svcChoose')} ${icon('arrow')}</button>`}</section>`}).join('');
+    const hasPlan=!!window.__ncPlan;
+    const hasPaid=(window.__ncOrders||[]).some(o=>o.state==='paid');
+    const expiredEnt=(window.__ncEnts||[]).some(e=>e.valid_to&&new Date(e.valid_to).getTime()<Date.now());
+    const enrollBanner=hasPlan?`<div class="notice mb">${icon('check')}<div>${pick('Active enrollment: your dietitian-assigned plan is live in My plan.','Inscripción activa: tu plan asignado está disponible en Mi menú.')}</div></div>`
+      :hasPaid?`<div class="notice mb">${icon('clock')}<div>${pick('Payment received — your plan is awaiting assignment by the dietitian.','Pago recibido — tu plan está pendiente de asignación por la nutricionista.')}</div></div>`
+      :expiredEnt?`<div class="notice mb">${icon('alert')}<div>${pick('Your previous access has expired. Choose a service below to re-enroll.','Tu acceso anterior venció. Elige un servicio para reinscribirte.')}</div></div>`:'';
+    const cards=packs.map(p=>{const owned=!!paidByVersion[p.id];const topup=p.duration_days==null;const state=hasPlan&&owned?'active':owned?'awaiting':expiredEnt?'re-enroll':'available';
+      const pill=state==='active'?`<span class="pill">${t('svcCurrent')}</span>`:state==='awaiting'?`<span class="pill">${pick('Awaiting assignment','Pendiente de asignación')}</span>`:expiredEnt?`<span class="pill">${pick('Expired — re-enroll','Vencido — reinscríbete')}</span>`:`<button class="btn" data-action="svc-choose" data-id="${p.id}">${t('svcChoose')} ${icon('arrow')}</button>`;
+      return `<section class="card service-card ${owned?'active':''}"><p class="eyebrow">${p.product_type==='recurring'?pick('SUBSCRIPTION','SUSCRIPCIÓN'):pick('ONE-TIME','PAGO ÚNICO')}</p><h2>${esc(pkgName(p))}</h2><p>${esc((((p.locale_data||{})[lang]||{}).description)||(((p.locale_data||{}).en||{}).description)||'')}</p><div class="service-points"><div>${icon('check')} ${p.duration_days||'—'} ${pick('days of access','días de acceso')}</div><div>${icon('check')} ${(p.credit_grant||0)} ${pick('consultation credits','créditos de consulta')}</div></div><div class="credit-num" style="margin:12px 0">${esc(money(p.price_minor,p.currency))}</div><p class="tiny muted">${pick('Staging simulation — no real charge.','Simulación de staging — sin cargo real.')}</p>${pill}</section>`}).join('');
     const pend=window.__ncPending?`<section class="card card-pad"><h2 class="section-title">${pick('Test purchase created','Compra de prueba creada')}</h2><p class="sub">${t('svcMockNote')}</p><button class="btn" data-action="svc-simpay" data-id="${window.__ncPending.order_id}">${t('svcSimPay')}</button></section>`:'';
     const enroll=(window.__ncOrders||[]).map(o=>`<div class="request-card"><strong>${esc(o.id.slice(0,8))}</strong> · ${esc(o.state)} · ${esc(money(o.total_minor,o.currency))}</div>`).join('');
     return `<div class="page-head"><div><p class="eyebrow">${t('servicesEyebrow')}</p><h1>${t('servicesTitle')}</h1><p class="sub">${t('servicesSub')}</p></div></div>
+    ${enrollBanner}
     ${packs.length?`<div class="split" style="grid-template-columns:repeat(2,minmax(0,1fr))">${cards}</div>`:`<div class="empty">${t('svcNoPlans')}</div>`}${pend}
     <section class="card card-pad" style="margin-top:19px"><div class="card-head"><h2>${t('svcEnroll')}</h2></div>${enroll||`<div class="empty">${t('noRequests')}</div>`}<p class="tiny muted" style="margin-top:10px">${t('svcIntro')}</p></section>`;
   }
@@ -680,7 +689,7 @@
     <button class="btn" data-action="con-find">${icon('calendar')} ${t('conFind')}</button>
     <div style="margin-top:16px"><h3 class="section-title">${t('conSlots')}</h3>${slotRows||`<div class="empty">${t('conNoSlots')}</div>`}</div></section>
     <aside><div class="card card-pad"><div class="card-head"><h2>${t('conUpcoming')}</h2></div>${upcoming.map(a=>`<div class="request-card"><strong>${fmtWhen(a.start_utc)}</strong> · ${a.kind==='intro'?t('conIntroFree'):Math.round((new Date(a.end_utc).getTime()-new Date(a.start_utc).getTime())/60000)+' '+t('conMin')}<br><span class="muted">${conStatus(a.status)}</span><br><button class="inline-link" data-action="con-resched" data-id="${a.id}">${t('conResched')}</button> <button class="inline-link" data-action="con-cancel" data-id="${a.id}">${t('conCancel')}</button></div>`).join('')||`<div class="empty">${t('conNone')}</div>`}</div>
-    <div class="card card-pad" style="margin-top:19px"><div class="card-head"><h2>${t('conHistory')}</h2></div>${past.map(a=>`<div class="request-card"><strong>${fmtWhen(a.start_utc)}</strong> · ${conStatus(a.status)}${a.has_summary?` � <button class="inline-link" data-action="con-summary" data-id="${a.id}">${t('msgViewSummary')}</button>`:''}</div>`).join('')||`<div class="empty">${t('conNone')}</div>`}</div>
+    <div class="card card-pad" style="margin-top:19px"><div class="card-head"><h2>${t('conHistory')}</h2></div>${past.map(a=>`<div class="request-card"><strong>${fmtWhen(a.start_utc)}</strong> · ${conStatus(a.status)}${a.has_summary?` · <button class="inline-link" data-action="con-summary" data-id="${a.id}">${t('msgViewSummary')}</button>`:''}</div>`).join('')||`<div class="empty">${t('conNone')}</div>`}</div>
     <div class="card card-pad" style="margin-top:19px"><div class="card-head"><h2>${t('conNotes')}</h2></div>${C.notes.slice(0,5).map(n=>`<div class="request-card"><strong>${esc(n.subject)}</strong><br>${esc(n.body)}</div>`).join('')||`<div class="empty">${t('noRequests')}</div>`}</div></aside></div>`;
   }
   // M6 messaging: server-backed threads. Demo (logged-out) view untouched.
@@ -753,9 +762,14 @@
     const thisWeek=C.filter(c=>String(c.completed_at||'').slice(0,10)>=weekStart);
     const schedTotal=(window.__ncPlan&&window.__ncPlan.meals)?window.__ncPlan.meals.length:0;
     const balS=(conS.credits&&conS.credits.balance)||{available:0,held:0,used:0};
+    const pct=schedTotal?Math.round(C.length/schedTotal*100):0;
+    const maxDay=C.reduce((m,c)=>Math.max(m,Number(c.day)||0),0);
+    const curWeek=maxDay?Math.ceil(maxDay/7):1;
+    const upcoming=(conS.appts||[]).filter(a=>['requested','confirmed'].includes(a.status)&&new Date(a.start_utc).getTime()>Date.now()).sort((x,y)=>String(x.start_utc).localeCompare(String(y.start_utc)));
     const past=R.map(r=>`<div class="request-card"><strong>${esc(r.week_start)} · ${esc(r.mood||'')}</strong><br>${esc(r.body||'')}</div>`).join('');
     return `<div class="page-head"><div><p class="eyebrow">${t('progressEyebrow')}</p><h1>${t('progressTitle')}</h1><p class="sub">${t('progressSub')}</p></div></div>
-    <div class="stats">${stat(t('completedMeals'),String(thisWeek.length),t('thisWeek'),'check')}${stat(t('credits'),String((window.__ncEnts||[]).length),t('creditsAvailable'),'calendar')}</div>
+    <div class="stats">${stat(t('completedMeals'),String(thisWeek.length),t('thisWeek'),'check')}${stat(t('progTotal'),schedTotal?`${C.length} / ${schedTotal} · ${pct}%`:pick('No plan yet','Sin plan aún'),window.__ncPlan?`${pick('Week ','Semana ')}${curWeek}${maxDay?` · ${pick('Day ','Día ')}${maxDay}`:''}`:t('thisWeek'),'chart')}${stat(t('credits'),String(balS.available),`${t('creditsAvailable')} · ${balS.held} ${t('conHeld')} · ${balS.used} ${t('conUsed')}`,'calendar')}</div>
+    ${upcoming.length?`<section class="card card-pad" style="margin-bottom:19px"><strong>${t('conUpcoming')}:</strong> ${esc(fmtWhen(upcoming[0].start_utc))} <button class="inline-link" data-route="consultations">${t('requestSession')} ${icon('arrow')}</button></section>`:''}
     <div class="split"><section class="card card-pad"><div class="card-head"><div><h2>${t('progReflect')}</h2><p>${t('progMood')} (${esc(weekStart)})</p></div></div>
     <div class="field"><label>${t('todayFeel')}</label><select id="srv-mood">${options([['great',t('feelGreat')],['good',t('feelGood')],['okay',t('feelOkay')],['tough',t('feelTough')],['reset',t('feelReset')]],'good')}</select></div>
     <div class="field"><label>${t('progressTitle')}</label><input id="srv-refl" maxlength="1000" placeholder="${t('noItems')}"></div>
