@@ -6,7 +6,6 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const site = join(here, '..', '..', 'static-site', 'site');
 const files = [
   'index.html',
   'dashboard/app.js',
@@ -18,6 +17,22 @@ const files = [
 ];
 
 describe('M6.5 localization integrity', () => {
+  // Repo layout (apps/api/tests -> apps/static-site/site) and the staging
+  // host layout (/opt/nutrichapina-staging/api/tests -> .../site).
+  function siteRoot(): string {
+    const candidates = [
+      join(here, '..', '..', 'static-site', 'site'),
+      join(here, '..', 'static-site', 'site'),
+      '/opt/nutrichapina-staging/site',
+    ];
+    for (const c of candidates) {
+      try {
+        if (existsSync(join(c, 'dashboard', 'app.js'))) return c;
+      } catch { /* next */ }
+    }
+    throw new Error('no served site directory found for localization checks');
+  }
+  const site = siteRoot();
   it('S10 served files are UTF-8 clean: no replacement chars or double-encoding', () => {
     for (const f of files) {
       const p = join(site, f);
