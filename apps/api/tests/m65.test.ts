@@ -1,0 +1,122 @@
+import './setup.js';
+import { describe, it, expect, beforeAll } from 'vitest';
+import request from 'supertest';
+import { pool } from '../src/db.js';
+import { migrate } from '../src/migrate.js';
+import { buildApp } from '../src/app.js';
+import { hashPassword } from '../src/auth.js';
+
+const app = buildApp();
+
+async function resetDb(): Promise<void> {
+  await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+  await migrate();
+}
+
+async function seedUser(email: string, password: string, roles: string[]): Promise<string> {
+  const h = await hashPassword(password);
+  const u = await pool.query<{ id: string }>(
+    "INSERT INTO users(email,password_hash,email_verified_at,locale) VALUES ($1,$2,now(),'en') RETURNING id",
+    [email, h],
+  );
+  const id: string = u.rows[0].id;
+  for (const r of roles) await pool.query('INSERT INTO user_roles(user_id,role) VALUES ($1,$2)', [id, r]);
+  await pool.query('INSERT INTO client_profiles(user_id,display_name) VALUES ($1,$2)', [id, email]);
+  await pool.query('INSERT INTO household_preferences(user_id,household_size) VALUES ($1,3)', [id]);
+  return id;
+}
+
+type Agent = ReturnType<typeof request.agent>;
+let admin!: Agent;
+let diet!: Agent;
+let cust!: Agent;
+let custId = '';
+let ingChicken = '';
+let revClean = '';
+
+async function loginAs(email: string, password: string): Promise<Agent> {
+  const a = request.agent(app);
+  const r = await a.post('/api/v1/auth/login').send({ email, password });
+  expect(r.status).toBe(200);
+  return a;
+}
+
+async function publishProgram(days: number, rev: string): Promise<string> {
+  const prog = await admin.post('/api/v1/staff/programs').send({ name: `M65 ${days}-day` });
+  const vid = prog.body.data.version_id as string;
+  const slots = [];
+  for (let d = 1; d <= days; d++) for (const slot of ['breakfast', 'lunch', 'dinner']) {
+    slots.push({ day: d, slot, recipe_revision_id: rev, servings: 1 });
+  }
+  expect((await admin.put(`/api/v1/staff/programs/versions/${vid}/slots`).send({ slots })).status).toBe(200);
+  await admin.post(`/api/v1/staff/programs/versions/${vid}/submit`).send({});
+  await admin.post(`/api/v1/staff/programs/versions/${vid}/approve`).send({});
+  await admin.post(`/api/v1/staff/programs/versions/${vid}/publish`).send({});
+  return vid;
+}
+
+beforeAll(async () => {
+  await resetDb();
+  await seedUser('m65admin@example.com', 'admin-pass-123', ['administrator']);
+  await seedUser('m65diet@example.com', 'diet-pass-123', ['dietitian']);
+  custId = await seedUser('m65cust@example.com', 'cust-pass-123', ['customer']);
+  admin = await loginAs('m65admin@example.com', 'admin-pass-123');
+  diet = await loginAs('m65diet@example.com', 'diet-pass-123');
+  cust = await loginAs('m65cust@example.com', 'cust-pass-123');
+  const ing = await admin.post('/api/v1/staff/ingredients').send({
+    canonical_name: 'M65 Chicken', category: 'protein', allergen_class: null,
+    translations: { en: 'M65 Chicken', es: 'Pollo M65' },
+  });
+  ingChicken = ing.body.data.id as string;
+  const rc = await diet.post('/api/v1/staff/recipes').send({
+    slug: 'm65-bowl', title_en: 'M65 bowl EN', title_es: 'M65 bowl ES',
+    description_en: 'd', description_es: 'd', steps_en: ['Cook.'], steps_es: ['Cocinar.'],
+    servings: 1, items: [{ ingredient_id: ingChicken, quantity: 500, unit: 'g' }],
+  });
+  revClean = rc.body.data.revision_id as string;
+  const rev = rc.body.data.revision_id as string;
+  await diet.post(`/api/v1/staff/recipes/revisions/${rev}/submit`).send({});
+  await diet.post(`/api/v1/staff/recipes/revisions/${rev}/approve`).send({ allergens_reviewed: true });
+  await diet.post(`/api/v1/staff/recipes/revisions/${rev}/publish`).send({});
+});
+
+describe('M6.5 full-program groceries', () => {
+  it('S4 28-day program: per-week windows add up to the full range', async () => {
+    const vid = await publishProgram(28, revClean);
+    const asg = await admin.post('/api/v1/staff/plans/assign').send({ client_id: custId, program_version_id: vid });
+    expect(asg.status).toBe(201);
+    // household 3, dinner x3: per day 500*2 + 500*3 = 2500g; 28 days = 70000g
+    const full = await cust.get('/api/v1/me/groceries?from_day=1&to_day=28');
+    expect(full.status).toBe(200);
+    const item = (full.body.data.items as { ingredient_id: string; quantity: number }[]).find((x) => x.ingredient_id === ingChicken);
+    expect(item!.quantity).toBe(70000);
+    let sum = 0;
+    for (const [from, to] of [[1, 7], [8, 14], [15, 21], [22, 28]]) {
+      const w = await cust.get(`/api/v1/me/groceries?from_day=${from}&to_day=${to}`);
+      expect(w.status).toBe(200);
+      const it = (w.body.data.items as { ingredient_id: string; quantity: number }[]).find((x) => x.ingredient_id === ingChicken);
+      expect(it!.quantity).toBe(17500);
+      sum += it!.quantity;
+    }
+    expect(sum).toBe(70000);
+  });
+
+  it('S5 trailing partial window on a 14-day program', async () => {
+    const vid = await publishProgram(14, revClean);
+    // assigning a second plan replaces the first as the active read
+    const asg = await admin.post('/api/v1/staff/plans/assign').send({ client_id: custId, program_version_id: vid });
+    expect(asg.status).toBe(201);
+    const full = await cust.get('/api/v1/me/groceries?from_day=1&to_day=14');
+    expect(full.status).toBe(200);
+    const item = (full.body.data.items as { ingredient_id: string; quantity: number }[]).find((x) => x.ingredient_id === ingChicken);
+    // 14 days x 2500g
+    expect(item!.quantity).toBe(35000);
+    const w2 = await cust.get('/api/v1/me/groceries?from_day=8&to_day=14');
+    const it2 = (w2.body.data.items as { ingredient_id: string; quantity: number }[]).find((x) => x.ingredient_id === ingChicken);
+    expect(it2!.quantity).toBe(17500);
+    // arbitrary trailing partial window, as produced for a short final week
+    const part = await cust.get('/api/v1/me/groceries?from_day=12&to_day=14');
+    const itp = (part.body.data.items as { ingredient_id: string; quantity: number }[]).find((x) => x.ingredient_id === ingChicken);
+    expect(itp!.quantity).toBe(7500);
+  });
+});

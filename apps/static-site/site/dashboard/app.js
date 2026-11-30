@@ -436,7 +436,7 @@
           const recs=(window.__ncPlan&&window.__ncPlan.recipes)||{};
           await Promise.all(ids.filter(id=>!recs[id]).map(async id=>{try{const rr=await sj('/api/v1/me/recipes/'+id);if(rr.ok&&rr.j&&rr.j.data)recs[id]=rr.j.data}catch(e){}}));
           const me=await sj('/api/v1/me');
-          window.__ncPlan={plan:det.j.data.plan,meals:det.j.data.meals,recipes:recs,household:(me.j&&me.j.data&&me.j.data.household)||{household_size:1}};
+          window.__ncGroceries=null;window.__ncDay=1;window.__ncPlan={plan:det.j.data.plan,meals:det.j.data.meals,recipes:recs,household:(me.j&&me.j.data&&me.j.data.household)||{household_size:1}};
         }
       }
       const pq=await sj('/api/v1/me/progress');
@@ -573,7 +573,7 @@
   function srvPeriods(){
     const days=srvDays();const max=Math.max(...days);
     const cad=((window.__ncPlan&&window.__ncPlan.household&&window.__ncPlan.household.delivery_cadence)||state.cadence||'weekly');
-    if(cad==='weekly')return [{label:pick('Monday – Sunday','Lunes – domingo'),from:1,to:Math.min(7,max)}];
+    if(cad==='weekly'){const out=[];let w=1;for(let s=1;s<=max;s+=7){const e=Math.min(s+6,max);out.push({label:pick('Week ','Semana ')+w+pick(' · Days ',' · Días ')+s+'–'+e,from:s,to:e});w++}return out}
     if(cad==='three'){const out=[];for(let s=1;s<=max;s+=3)out.push({label:`${pick('Day','Día')} ${s}–${Math.min(s+2,max)}`,from:s,to:Math.min(s+2,max)});return out}
     return days.map(d=>({label:`${pick('Day','Día')} ${d}`,from:d,to:d}));
   }
