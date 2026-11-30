@@ -159,7 +159,7 @@ describe('M6.5 full-program groceries', () => {
     const pid = me.body.data.id as string;
     expect((await diet.post('/api/v1/staff/availability/rules').send({
       provider_id: pid, weekday: 1, start_min: 540, end_min: 1020, slot_minutes: '30',
-    })).status).toBe(200);
+    })).status).toBe(201);
     await pool.query("INSERT INTO credit_ledger_entries(client_id,delta,kind,idempotency_key) VALUES ($1,4,'grant','test:m65:grantN')", [custId]);
     const mon = nextMonday(3);
     const slots = await cust.get(`/api/v1/me/consultations/slots?provider_id=${pid}&from=${mon}&to=${mon}&duration_min=30`);
