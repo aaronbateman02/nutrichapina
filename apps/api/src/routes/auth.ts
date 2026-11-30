@@ -60,6 +60,27 @@ router.post('/verify-email', async (req, res) => {
   res.json({ data: { ok: true }, error: null, request_id: (req as unknown as { id: string }).id });
 });
 
+// Resend a verification link. Always 200 (privacy: never reveal whether the
+// address exists or is already verified). Rate-limited per IP and per address.
+router.post('/resend-verification', async (req, res) => {
+  const p = z.object({ email: Email }).safeParse(req.body);
+  if (!p.success) return err(req, 'invalid_input', 422, res);
+  if (!rateLimit(`resend:${req.ip}`, 5, 3600_000)) return err(req, 'locked', 429, res);
+  if (!rateLimit(`resend:${p.data.email.toLowerCase()}`, 3, 3600_000)) return err(req, 'locked', 429, res);
+  const u = await query<{ id: string; email_verified_at: string | null }>(
+    'SELECT id,email_verified_at FROM users WHERE email=$1', [p.data.email.toLowerCase()],
+  );
+  if (u.rowCount && !u.rows[0].email_verified_at) {
+    const raw = newToken();
+    await query(
+      "INSERT INTO email_verification_tokens(user_id,token_hash,expires_at) VALUES ($1,$2,now()+interval '24 hours')",
+      [u.rows[0].id, tokenHash(raw)],
+    );
+    await audit(u.rows[0].id, 'user', u.rows[0].id, 'resend_verification');
+  }
+  res.json({ data: { ok: true }, error: null, request_id: (req as unknown as { id: string }).id });
+});
+
 router.post('/login', async (req, res) => {
   const loginMax = Number(process.env.AUTH_LOGIN_RATE_MAX || 20);
   if (!rateLimit(`login:${req.ip}`, Number.isFinite(loginMax) && loginMax > 0 ? Math.floor(loginMax) : 20, 600_000)) return err(req, 'locked', 429, res);

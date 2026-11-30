@@ -78,7 +78,7 @@ router.post('/clients', requireRole('administrator'), async (req, res) => {
 router.get('/clients/:id/intake', async (req, res) => {
   const id = req.params.id;
   if (!(await requireClientScope(req.user!.id, req.user!.roles, id))) return fail(req, 'forbidden', 403, res);
-  const r = await query('SELECT goals,food_likes,food_dislikes,allergies,cultural_prefs,household_notes,updated_at FROM client_intake WHERE client_id=$1', [id]);
+  const r = await query('SELECT goals,food_likes,food_dislikes,allergies,cultural_prefs,household_notes,shared_meals,picky_eaters,meal_prep,consent_version,completed_at,updated_at FROM client_intake WHERE client_id=$1', [id]);
   await audit(req.user!.id, 'client', id, 'view_intake');
   res.json({ data: r.rows[0] ?? null, error: null, request_id: req.id });
 });

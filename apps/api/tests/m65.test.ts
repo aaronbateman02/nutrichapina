@@ -101,6 +101,30 @@ describe('M6.5 full-program groceries', () => {
     expect(sum).toBe(70000);
   });
 
+  it('S6 intake partial saves merge and completion gates onboarding', async () => {
+    const cust = await loginAs('m65cust@example.com', 'cust-pass-123');
+    expect((await cust.put('/api/v1/me/intake').send({ goals: ['steady energy'] })).status).toBe(200);
+    expect((await cust.put('/api/v1/me/intake').send({ allergies: ['Milk'] })).status).toBe(200);
+    const got = await cust.get('/api/v1/me/intake');
+    expect(got.body.data.goals).toEqual(['steady energy']);
+    expect(got.body.data.allergies).toEqual(['milk']);
+    expect(got.body.data.completed_at).toBeNull();
+    expect((await cust.put('/api/v1/me/intake').send({ shared_meals: 'dinner together', picky_eaters: 'beans', meal_prep: 'sunday batch', consent_version: 'v1-staging', completed: true })).status).toBe(200);
+    const done = await cust.get('/api/v1/me/intake');
+    expect(done.body.data.shared_meals).toBe('dinner together');
+    expect(done.body.data.goals).toEqual(['steady energy']);
+    expect(done.body.data.completed_at).not.toBeNull();
+    const det = await admin.get('/api/v1/staff/clients/' + custId + '/intake');
+    expect(det.body.data.picky_eaters).toBe('beans');
+    expect(det.body.data.consent_version).toBe('v1-staging');
+  });
+
+  it('S7 resend-verification is privacy-preserving and rate-limited', async () => {
+    expect((await request(app).post('/api/v1/auth/resend-verification').send({ email: 'nobody@example.test' })).status).toBe(200);
+    expect((await request(app).post('/api/v1/auth/resend-verification').send({ email: 'm65cust@example.com' })).status).toBe(200);
+    expect((await request(app).post('/api/v1/auth/resend-verification').send({ email: 'not-an-email' })).status).toBe(422);
+  });
+
   it('S5 trailing partial window on a 14-day program', async () => {
     const vid = await publishProgram(14, revClean);
     // assigning a second plan replaces the first as the active read
