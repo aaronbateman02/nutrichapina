@@ -46,8 +46,9 @@ Staging only. Prod untouched. All walkthrough data fictional and removed after.
 20. history + balances persist. Intro: digital (0 credits) books free 15-min,
    still 0/0/0, marked redeemed. Spanish: full ES nav + credit box + booking.
 - Isolation/expiry/concurrency/double-complete/duplicate-webhook: T32, T34–T36,
-  T39 automation. Screenshots: NOT captured — desktop window never visible to
-  the capture tool (same constraint as M4); DOM-state assertions stand in.
+  T39 automation. Screenshots captured 2026-11-30 with the window open:
+  `docs/m5-shots/` (manage-schedule, customer-consultations, customer-booked,
+  customer-spanish).
 - Session note: both tabs share one cookie jar — staff/customer switches need
   re-login per phase (expected single-browser behavior, not an app issue).
 
@@ -65,6 +66,6 @@ restored to the 4 M4 seed packages.
 - Intro copy for ineligible (non-redeemed) customers reads "already redeemed".
 - M6 messaging/professional notes not started; appointment records carry the
   ids needed (rescheduled_from, hold_id, idempotency_key).
-- Screenshots pending visible window; 28-day program browser walk + revoked-
-  session proof from M4 closeout: session-revocation proven (401, no restore);
-  28-day browser walk still open (28-day assignment exists via API only).
+- M5 screenshots captured (`docs/m5-shots/`); 28-day program browser walk from
+  M4 closeout still open (28-day assignment exists via API only); revoked-
+  session proof closed (401, no restore).
