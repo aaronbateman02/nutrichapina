@@ -11,7 +11,7 @@ Live production: `https://nutrichapina.com/` on AWS EC2 `i-0bc615a44196ecb51` (7
 | M3 Stripe checkout + entitlements | IN PROGRESS (mock) 2026-11-26 | Mock checkout + idempotent webhooks + manual refunds, T20–T22, 22/22 green; evidence `docs/M3_EVIDENCE.md`; no real money; needs test keys + D11 |
 | M4 real customer journey | DONE (staging) 2026-11-28 | Onboarding, mock enrollment, 28-day plan, swaps, server groceries, tracking, console integration; T23–T29 + live browser E2E; evidence `docs/M4_EVIDENCE.md`; screenshots pending visible window |
 | M5 booking + credits | DONE (staging) 2026-11-29 | Availability, atomic booking, lifecycle, ledger, intro; T30–T40 + live browser E2E; evidence `docs/M5_EVIDENCE.md`; screenshots pending visible window |
-| M6 guided ops + messaging | NOT STARTED | Blocked on D08 |
+| M6 guided ops + messaging | DONE (staging) 2026-11-30 | Support/question threads (D08 submit-and-wait), consultation notes + shared summaries, T41–T46 + live browser E2E; evidence `docs/M6_EVIDENCE.md`; screenshots pending visible window |
 | M7 grocery + retailer handoff | NOT STARTED | Blocked on D12; manual export only until then |
 | M8 agentic proposals | NOT STARTED | After M2–M7 gates |
 
