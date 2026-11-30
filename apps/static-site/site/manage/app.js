@@ -275,7 +275,7 @@ async function openLiveAppt(id){
   try{
     const r=await api('/api/v1/staff/appointments/'+encodeURIComponent(id));
     if(!r.ok||!r.j||!r.j.data){toast(B('Could not load appointment.','No se pudo cargar la cita.'));return}
-    S.detail=r.j.data;S.notes=undefined;paint();fetchLiveNotes(id);
+    S.detail=r.j.data;S.notes=undefined;await fetchLiveNotes(id);paint();
   }catch(e){toast(B('Could not load appointment.','No se pudo cargar la cita.'))}
 }
 async function fetchLiveLedger(clientId){
@@ -336,15 +336,17 @@ function liveCreditsPage(){
   <form id="staff-adjust-form"><input type="hidden" name="client_id" value="${sel}"><div class="form-grid"><div class="form-field"><label>${B('Change','Cambio')}</label><input name="delta" type="number" min="-100" max="100" value="1" required></div><div class="form-field"><label>${B('Reason','Motivo')}</label><input name="reason" required maxlength="300"></div></div><div class="modal-actions"><button class="btn" type="submit">${B('Save adjustment','Guardar ajuste')}</button></div></form></section>`:''}`;
 }
 /* M6 live messaging + notes (staging only; demo threads untouched). */
-function msgState(){ui.liveMsg=ui.liveMsg||{threads:[],open:null,thread:null,messages:[],filter:'open'};return ui.liveMsg}
+function msgState(){ui.liveMsg=ui.liveMsg||{threads:[],open:null,thread:null,messages:[],filter:'open',loading:false,loaded:false,error:null};return ui.liveMsg}
 async function fetchLiveThreads(){
   if(!live)return false;
   const M=msgState();
+  if(M.loading||M.loaded)return true;
+  M.loading=true;M.error=null;
   try{
     const r=await api('/api/v1/staff/messages/threads');
-    if(r.ok&&Array.isArray(r.j&&r.j.data)){M.threads=r.j.data;paint();return true}
-  }catch(e){}
-  return false;
+    if(r.ok&&Array.isArray(r.j&&r.j.data)){M.threads=r.j.data}else{M.error='load-failed';}
+  }catch(e){M.error='load-failed';}
+  M.loading=false;M.loaded=true;paint();return !M.error;
 }
 async function openLiveThread(id){
   const M=msgState();
@@ -357,8 +359,9 @@ async function openLiveThread(id){
 function liveMessagesPage(){
   const M=msgState();
   if(!live)return '';
-  if(!M.threads.length&&M.filter==='open'){fetchLiveThreads();}
-  const list=(M.filter==='all'?M.threads:M.threads.filter(x=>['open','answered'].includes(x.status)));
+  if(!M.loaded&&!M.loading){fetchLiveThreads();}
+  if(M.loading&&!M.loaded)return head(B('SUPPORT & CONTINUITY','APOYO Y CONTINUIDAD'),B('Client messages','Mensajes de clientes'),B('Loading threads','Cargando hilos'))+'<section class="card card-pad"><p class="muted">'+B('Loading lists','Cargando listas')+'</p></section>';
+  if(M.error&&!M.threads.length)return head(B('SUPPORT & CONTINUITY','APOYO Y CONTINUIDAD'),B('Client messages','Mensajes de clientes'),B('Threads unavailable','Hilos no disponibles'))+'<section class="card card-pad"><p>'+escapeHTML(M.error)+'</p><div class="modal-actions"><button class="btn" data-action="sched-msg-refresh">'+B('Retry','Reintentar')+'</button></div></section>';  const list=(M.filter==='all'?M.threads:M.threads.filter(x=>['open','answered'].includes(x.status)));
   const kindName=k=>k==='support'?B('Support','Soporte'):B('Question','Pregunta');
   const stName=s=>({open:B('Open','Abierto'),answered:B('Answered','Respondido'),closed:B('Closed','Cerrado'),needs_consultation:B('Needs consultation','Requiere consulta')})[s]||s;
   return `${head(B('SUPPORT & CONTINUITY','APOYO Y CONTINUIDAD'),B('Client messages','Mensajes de clientes'),B('Answer product questions in the thread; route nutrition questions to a consultation. Demo threads stay local.','Responde dudas del producto en el hilo; deriva las preguntas de nutrición a consulta. Los hilos de prueba siguen locales.'))}
@@ -396,7 +399,6 @@ async function fetchLiveNotes(apptId){
     const r=await api('/api/v1/staff/appointments/'+encodeURIComponent(apptId)+'/notes');
     if(ui.liveSched&&ui.liveSched.detail)ui.liveSched.notes=r.ok&&r.j?r.j.data:null;
   }catch(e){}
-  paint();
 }
 async function fetchLiveCatalog(){
   try{const r=await api('/api/v1/public/packages');if(r.ok&&Array.isArray(r.j&&r.j.data))ui.liveCatalog=r.j.data;}catch(e){}
@@ -539,8 +541,8 @@ document.addEventListener('submit',async e=>{let f=e.target,formId=f.getAttribut
   if(formId==='staff-book-form'){const S=schedState();if(!S.provider){toast(B('Load your schedule first.','Carga tu agenda primero.'));return}const r=await api('/api/v1/staff/appointments',{method:'POST',body:JSON.stringify({client_id:String(x.client_id||''),provider_id:S.provider.id,start_utc:new Date(String(x.start||'')).toISOString(),duration_min:Number(x.duration_min)||30,kind:String(x.kind||'paid')})});if(r.ok){toast(B('Appointment booked.','Cita agendada.'));await fetchLiveSched()}else toast((r.j&&r.j.error&&r.j.error.message)||B('Booking rejected.','No se pudo agendar.'));return}
   if(formId==='staff-resched-form'){const r=await api('/api/v1/staff/appointments/'+encodeURIComponent(String(x.id||''))+'/reschedule',{method:'POST',body:JSON.stringify({start_utc:new Date(String(x.start||'')).toISOString()})});if(r.ok){toast(B('Rescheduled.','Reprogramada.'));await openLiveAppt(String(x.id||''));await fetchLiveSched()}else toast((r.j&&r.j.error&&r.j.error.message)||B('Reschedule rejected.','No se pudo reprogramar.'));return}
   if(formId==='staff-adjust-form'){const r=await api('/api/v1/staff/credits/adjust',{method:'POST',body:JSON.stringify({client_id:String(x.client_id||''),delta:Number(x.delta),reason:String(x.reason||'')})});if(r.ok){toast(B('Adjustment saved.','Ajuste guardado.'));await fetchLiveLedger(String(x.client_id||''))}else toast((r.j&&r.j.error&&r.j.error.message)||B('Adjustment rejected.','Ajuste rechazado.'));return}
-if(formId==='staff-msg-form'){const r=await api('/api/v1/staff/messages/threads/'+encodeURIComponent(String(x.id||''))+'/messages',{method:'POST',body:JSON.stringify({body:String(x.body||'')})});if(r.ok){toast(B('Reply sent.','Respuesta enviada.'));await openLiveThread(String(x.id||''))}else toast((r.j&&r.j.error&&r.j.error.message)||B('Reply rejected.','Respuesta rechazada.'));return}
-if(formId==='staff-notes-form'){const goals=String(x.goals||'').split(',').map(s=>s.trim()).filter(Boolean);const r=await api('/api/v1/staff/appointments/'+encodeURIComponent(String(x.id||''))+'/notes',{method:'PUT',body:JSON.stringify({summary:String(x.summary||''),goals:goals,private_notes:String(x.private_notes||''),share:!!x.share})});if(r.ok){toast(B('Notes saved.','Notas guardadas.'));await openLiveAppt(String(x.id||''))}else toast((r.j&&r.j.error&&r.j.error.message)||B('Notes rejected.','Notas rechazadas.'));return}
+if(formId==='staff-msg-form'){const _f=document.getElementById('staff-msg-form');if(_f&&_f.dataset.busy)return;if(_f)_f.dataset.busy='1';try{const r=await api('/api/v1/staff/messages/threads/'+encodeURIComponent(String(x.id||''))+'/messages',{method:'POST',body:JSON.stringify({body:String(x.body||'')})});if(r.ok){toast(B('Reply sent.','Respuesta enviada.'));await openLiveThread(String(x.id||''))}else toast((r.j&&r.j.error&&r.j.error.message)||B('Reply rejected.','Respuesta rechazada.'));}finally{const _f2=document.getElementById('staff-msg-form');if(_f2)delete _f2.dataset.busy}return}
+if(formId==='staff-notes-form'){const _g=document.getElementById('staff-notes-form');if(_g&&_g.dataset.busy)return;if(_g)_g.dataset.busy='1';try{const goals=String(x.goals||'').split(',').map(s=>s.trim()).filter(Boolean);const r=await api('/api/v1/staff/appointments/'+encodeURIComponent(String(x.id||''))+'/notes',{method:'PUT',body:JSON.stringify({summary:String(x.summary||''),goals:goals,private_notes:String(x.private_notes||''),share:!!x.share})});if(r.ok){toast(B('Notes saved.','Notas guardadas.'));await openLiveAppt(String(x.id||''))}else toast((r.j&&r.j.error&&r.j.error.message)||B('Notes rejected.','Notas rechazadas.'));}finally{const _g2=document.getElementById('staff-notes-form');if(_g2)delete _g2.dataset.busy}return}
 if(formId==='staff-recipe-form'){
   const items=(ui.recipeDraft&&ui.recipeDraft.items||[]).filter(r=>(r.ingredient_id||r.free)&&Number(r.quantity)>0).map(r=>({ingredient_id:r.ingredient_id||null,free_text:r.free||null,quantity:Number(r.quantity),unit:r.unit||'g'}));
   const lines=v=>String(v||'').split('\n').map(s=>s.trim()).filter(Boolean);
