@@ -145,6 +145,14 @@ const TPL: Record<string, { en: { s: string; b: string }; es: { s: string; b: st
     en: { s: 'Low consultation credits', b: 'You have 1 or fewer consultation credits left. You can request more time when needed.' },
     es: { s: 'Pocos créditos de consulta', b: 'Te queda 1 crédito o menos. Puedes solicitar más tiempo cuando lo necesites.' },
   },
+  message_received: {
+    en: { s: 'New message', b: 'You have a new message from your care team. Sign in to read it.' },
+    es: { s: 'Mensaje nuevo', b: 'Tienes un mensaje nuevo de tu equipo. Entra para leerlo.' },
+  },
+  needs_consultation: {
+    en: { s: 'A consultation would help', b: 'Your question needs personal attention. Please book a consultation to continue.' },
+    es: { s: 'Conviene una consulta', b: 'Tu pregunta necesita atención personal. Agenda una consulta para continuar.' },
+  },
   intro_available: {
     en: { s: 'Your free introduction is available', b: 'Your complimentary 15-minute introduction is ready to book. It never uses paid credits.' },
     es: { s: 'Tu presentación gratuita está disponible', b: 'Tu presentación gratuita de 15 minutos está lista para agendar. Nunca usa créditos pagados.' },
@@ -569,7 +577,10 @@ custSched.get('/consultations/credits', async (req, res) => {
 custSched.get('/consultations/appointments', async (req, res) => {
   const p = z.object({ scope: z.enum(['upcoming', 'past', 'all']).default('all') }).safeParse(req.query);
   if (!p.success) return fail(req, 'invalid_input', 422, res);
-  let sql = 'SELECT id,provider_id,start_utc,end_utc,kind,status FROM appointments WHERE client_id=$1';
+  let sql = `SELECT a.id,a.provider_id,a.start_utc,a.end_utc,a.kind,a.status,
+    (n.appointment_id IS NOT NULL) AS has_summary
+    FROM appointments a LEFT JOIN consultation_notes n ON n.appointment_id=a.id AND n.shared_at IS NOT NULL
+    WHERE a.client_id=$1`;
   if (p.data.scope === 'upcoming') sql += " AND start_utc > now() AND status IN ('requested','confirmed')";
   if (p.data.scope === 'past') sql += " AND (start_utc <= now() OR status IN ('completed','canceled','no_show'))";
   sql += ' ORDER BY start_utc DESC LIMIT 100';
