@@ -166,6 +166,7 @@
   state.meals=Array.isArray(state.meals)&&state.meals.length===7?state.meals:JSON.parse(JSON.stringify(defaultMeals));
   state.done=state.done||{};state.pantry=Array.isArray(state.pantry)?state.pantry:[];state.checked=state.checked||{};
   state.requests=Array.isArray(state.requests)?state.requests:[];state.mood=state.mood||{};
+  try{const qp=new URLSearchParams(location.search);const prod=qp.get('product');if(prod==='digital'||prod==='guided')state.productInterest=prod;const rt=qp.get('route');if((rt==='login'||rt==='register')&&!window.__ncAccount)state.route=rt;}catch(_){}
   let lang='en'; try { lang=localStorage.getItem(LANGUAGE_STORE)||((navigator.language||'en').toLowerCase().startsWith('es')?'es':'en'); } catch(_){}
   if(!['en','es'].includes(lang))lang='en';
   let modal=null, toastTimer=null;
@@ -483,7 +484,9 @@
     <p style="margin-top:14px"><button class="inline-link" data-action="go-register">${t('noAccount')} →</button></p><p style="margin-top:8px"><button class="inline-link" data-action="go-forgot">${t('forgotCta')}</button> · <button class="inline-link" data-action="go-verify">${t('verifyCta')}</button></p></section>`;
   }
   function register(){
+    const interest=state.productInterest==='digital'?pick('You selected the 28-day digital plan. After creating your account, choose it in My services — prices are set by the server, never by this link.','Elegiste el plan digital de 28 días. Después de crear tu cuenta, elígelo en Mis servicios — los precios los define el servidor, nunca este enlace.'):state.productInterest==='guided'?pick('You selected guided support. After creating your account, choose it in My services — prices are set by the server, never by this link.','Elegiste el acompañamiento guiado. Después de crear tu cuenta, elígelo en Mis servicios — los precios los define el servidor, nunca este enlace.'):'';
     return `<div class="page-head"><div><p class="eyebrow">Nutri Chapina</p><h1>${t('signUp')}</h1></div></div>
+    ${interest?`<div class="notice mb">${icon('check')}<div>${interest}</div></div>`:''}
     <section class="card card-pad" style="max-width:520px"><form id="register-form"><div class="field"><label>Email</label><input name="email" type="email" required autocomplete="username"></div>
     <div class="field"><label>${t('password')}</label><input name="password" type="password" required minlength="10" maxlength="128" autocomplete="new-password"></div>
     <button class="btn" type="submit">${t('signUp')}</button></form>
@@ -547,9 +550,10 @@
     const hasPlan=!!window.__ncPlan;
     const hasPaid=(window.__ncOrders||[]).some(o=>o.state==='paid');
     const expiredEnt=(window.__ncEnts||[]).some(e=>e.valid_to&&new Date(e.valid_to).getTime()<Date.now());
-    const enrollBanner=hasPlan?`<div class="notice mb">${icon('check')}<div>${pick('Active enrollment: your dietitian-assigned plan is live in My plan.','Inscripción activa: tu plan asignado está disponible en Mi menú.')}</div></div>`
+    const enrollBanner=(state.productInterest?`<div class="notice mb">${icon('spark')}<div>${state.productInterest==='digital'?pick('You came from the 28-day plan page — the matching service is highlighted below. Server prices apply.','Venías de la página del plan de 28 días — el servicio correspondiente está destacado abajo. Aplican los precios del servidor.'):pick('You came from the guided-support page — the matching service is highlighted below. Server prices apply.','Venías de la página de acompañamiento — el servicio correspondiente está destacado abajo. Aplican los precios del servidor.')}</div></div>`:'')
+      +(hasPlan?`<div class="notice mb">${icon('check')}<div>${pick('Active enrollment: your dietitian-assigned plan is live in My plan.','Inscripción activa: tu plan asignado está disponible en Mi menú.')}</div></div>`
       :hasPaid?`<div class="notice mb">${icon('clock')}<div>${pick('Payment received — your plan is awaiting assignment by the dietitian.','Pago recibido — tu plan está pendiente de asignación por la nutricionista.')}</div></div>`
-      :expiredEnt?`<div class="notice mb">${icon('alert')}<div>${pick('Your previous access has expired. Choose a service below to re-enroll.','Tu acceso anterior venció. Elige un servicio para reinscribirte.')}</div></div>`:'';
+      :expiredEnt?`<div class="notice mb">${icon('alert')}<div>${pick('Your previous access has expired. Choose a service below to re-enroll.','Tu acceso anterior venció. Elige un servicio para reinscribirte.')}</div></div>`:'');
     const cards=packs.map(p=>{const owned=!!paidByVersion[p.id];const topup=p.duration_days==null;const state=hasPlan&&owned?'active':owned?'awaiting':expiredEnt?'re-enroll':'available';
       const pill=state==='active'?`<span class="pill">${t('svcCurrent')}</span>`:state==='awaiting'?`<span class="pill">${pick('Awaiting assignment','Pendiente de asignación')}</span>`:expiredEnt?`<span class="pill">${pick('Expired — re-enroll','Vencido — reinscríbete')}</span>`:`<button class="btn" data-action="svc-choose" data-id="${p.id}">${t('svcChoose')} ${icon('arrow')}</button>`;
       return `<section class="card service-card ${owned?'active':''}"><p class="eyebrow">${p.product_type==='recurring'?pick('SUBSCRIPTION','SUSCRIPCIÓN'):pick('ONE-TIME','PAGO ÚNICO')}</p><h2>${esc(pkgName(p))}</h2><p>${esc((((p.locale_data||{})[lang]||{}).description)||(((p.locale_data||{}).en||{}).description)||'')}</p><div class="service-points"><div>${icon('check')} ${p.duration_days||'—'} ${pick('days of access','días de acceso')}</div><div>${icon('check')} ${(p.credit_grant||0)} ${pick('consultation credits','créditos de consulta')}</div></div><div class="credit-num" style="margin:12px 0">${esc(money(p.price_minor,p.currency))}</div><p class="tiny muted">${pick('Staging simulation — no real charge.','Simulación de staging — sin cargo real.')}</p>${pill}</section>`}).join('');
