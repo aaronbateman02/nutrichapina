@@ -26,6 +26,15 @@ async function seedUser(email: string, password: string, roles: string[]): Promi
   return id;
 }
 
+function nextMonday(minDaysOut: number): string {
+  const now = Date.now();
+  for (let add = minDaysOut; add < minDaysOut + 14; add++) {
+    const d = new Date(now + add * 86400000);
+    if (d.getUTCDay() === 1) return d.toISOString().slice(0, 10);
+  }
+  throw new Error('no monday');
+}
+
 type Agent = ReturnType<typeof request.agent>;
 let admin!: Agent;
 let diet!: Agent;
@@ -142,5 +151,52 @@ describe('M6.5 full-program groceries', () => {
     const part = await cust.get('/api/v1/me/groceries?from_day=12&to_day=14');
     const itp = (part.body.data.items as { ingredient_id: string; quantity: number }[]).find((x) => x.ingredient_id === ingChicken);
     expect(itp!.quantity).toBe(7500);
+  });
+
+  it('S8 notes revision history: share and unshare are recorded, never silent', async () => {
+    const me = await diet.post('/api/v1/staff/providers/me').send({ display_name: 'M65 Diet', timezone: 'UTC' });
+    expect(me.status).toBe(200);
+    const pid = me.body.data.id as string;
+    expect((await diet.post('/api/v1/staff/availability/rules').send({
+      provider_id: pid, weekday: 1, start_min: 540, end_min: 1020, slot_minutes: '30',
+    })).status).toBe(200);
+    await pool.query("INSERT INTO credit_ledger_entries(client_id,delta,kind,idempotency_key) VALUES ($1,4,'grant','test:m65:grantN')", [custId]);
+    const mon = nextMonday(3);
+    const slots = await cust.get(`/api/v1/me/consultations/slots?provider_id=${pid}&from=${mon}&to=${mon}&duration_min=30`);
+    expect(slots.status).toBe(200);
+    const start = (slots.body.data.slots as { start_utc: string }[])[0].start_utc;
+    const bk = await cust.post('/api/v1/me/consultations/appointments').send({
+      provider_id: pid, start_utc: start, duration_min: 30, kind: 'paid', idempotency_key: `m65-n8-${Date.now()}`,
+    });
+    expect(bk.status).toBe(201);
+    const appt = bk.body.data.id as string;
+    expect((await diet.post(`/api/v1/staff/appointments/${appt}/transition`).send({ to: 'completed' })).status).toBe(200);
+    const draft = { summary: 'v1 summary', goals: ['protein at breakfast'], private_notes: 'watch sodium', share: false };
+    expect((await diet.put(`/api/v1/staff/appointments/${appt}/notes`).send(draft)).status).toBe(200);
+    expect((await diet.put(`/api/v1/staff/appointments/${appt}/notes`).send({ ...draft, share: true })).status).toBe(200);
+    expect((await cust.get(`/api/v1/me/consultations/appointments/${appt}/summary`)).status).toBe(200);
+    // un-share: customer loses access, staff keeps the full auditable trail
+    expect((await diet.put(`/api/v1/staff/appointments/${appt}/notes`).send({ ...draft, summary: 'v2 summary', share: false })).status).toBe(200);
+    expect((await cust.get(`/api/v1/me/consultations/appointments/${appt}/summary`)).status).toBe(404);
+    const staffView = await diet.get(`/api/v1/staff/appointments/${appt}/notes`);
+    expect(staffView.status).toBe(200);
+    expect(staffView.body.data.shared_at).toBeNull();
+    const actions = (staffView.body.data.revisions as { action: string }[]).map((r) => r.action);
+    expect(actions).toEqual(['unshared', 'shared', 'draft_saved']);
+    // the unshared snapshot preserves what was visible before the un-share
+    const un = (staffView.body.data.revisions as { action: string; summary: string }[]).find((r) => r.action === 'unshared');
+    expect(un!.summary).toBe('v1 summary');
+  });
+
+  it('S9 question quota is configurable, default preserved', async () => {
+    process.env.QUESTION_OPEN_QUOTA = '1';
+    try {
+      expect((await cust.post('/api/v1/me/messages/threads').send({ kind: 'question', topic: 'Q one', body: 'First?' })).status).toBe(201);
+      expect((await cust.post('/api/v1/me/messages/threads').send({ kind: 'question', topic: 'Q two', body: 'Second?' })).status).toBe(409);
+    } finally {
+      delete process.env.QUESTION_OPEN_QUOTA;
+    }
+    // default (3) restored: third open question is allowed again
+    expect((await cust.post('/api/v1/me/messages/threads').send({ kind: 'question', topic: 'Q three', body: 'Third?' })).status).toBe(201);
   });
 });
