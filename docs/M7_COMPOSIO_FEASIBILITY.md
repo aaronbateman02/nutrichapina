@@ -54,31 +54,22 @@ docs.instacart.com, May 2026 revision)
 - Instacart's own guidance: **cache the URL and reuse it**; regenerate
   only when contents change (matches our M7.1 cache design).
 
-## B. Live execution — BLOCKED (exact dependency below)
+## B. Live execution — BLOCKED (attempt made 2026-12-01, key rejected)
 
-A live `Create Shopping List Page` call was NOT performed: no Composio
-project API key is available in this environment (checked: process env on
-dev machine and staging host, `/opt/nutrichapina-staging/api.env`,
-`/opt/nutrichapina-e2e/api.env`, `~/.config/composio` — none present;
-staging env files contain no COMPOSIO entries).
+A key was supplied and stored server-side only
+(`/opt/nutrichapina-e2e/composio.env`, mode 600, never in repo/chat/logs).
+A metadata-only probe (`toolkits.getToolkitBySlug('INSTACART')` +
+`tools.get(userId, { toolkits: ['INSTACART'] })`, `@composio/core@0.32.0`)
+returned HTTP **401 `APIKey_InvalidAPIKey`: "Invalid API key"** — i.e. the
+value is not a recognized Composio project API key, so no tool schemas
+could be fetched and no tool executed. No Instacart calls were made; no
+charges, accounts, or customer data were involved.
 
-Per the Composio docs ("Authenticate an unattended agent: use an existing
-project API key... If you have no credential, ask a human to set one up"),
-the sanctioned path is a human-provisioned key.
-
-**To unblock (owner action, staging only):**
-1. Create a Composio project API key at dashboard.composio.dev
-   (free tier suffices for the spike).
-2. Place it in the staging host environment as `COMPOSIO_API_KEY`
-   (e.g. a root-owned `/opt/nutrichapina-e2e/composio.env`, mode 600 —
-   NEVER in the repo, chat, or logs). Staging-only; production stays
-   disabled per the feature flag regardless.
-3. Notify to run: `cd /tmp/m7spike && COMPOSIO_API_KEY=... node run-shopping-list.mjs`
-   (script to be added; mirrors this doc's section C payload).
-
-**NOT done and NOT claimed:** tool execution, URL generation, handoff
-verification, retailer lookup, latency/cost measurement, commercial
-verification (sections C–E below are the runbook for the unblocked run).
+**Still needed to unblock:** a valid Composio **project** API key
+(dashboard.composio.dev → project → API keys; paste value only into the
+staging env file above). Then re-run the metadata probe followed by the
+section-C shopping-list run below. Until a 200-class auth response is
+observed, M7.0 remains not technically verified.
 
 ## C. Shopping-list runbook (ready; executes once unblocked)
 
