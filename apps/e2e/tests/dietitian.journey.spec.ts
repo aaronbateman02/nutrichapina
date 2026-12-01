@@ -158,13 +158,19 @@ test.describe('dietitian journey', () => {
     await expect(page.getByText(customer).first()).toBeVisible();
     // complete the visit, waiting for the drawer to repaint on the new
     // status before touching the notes form (the transition refetches).
+    // waitForResponse is attached before the click so the schedule-list
+    // refetch (second repaint) is covered as well.
+    const settled = page.waitForResponse(/\/api\/v1\/staff\/appointments(\?|$)/, { timeout: 20000 }).catch(() => undefined);
     await page.locator('[data-action="sched-transition"][data-to="completed"]').click();
+    await settled;
     await expect(page.locator('.drawer').getByText(/Completed|Completada/i).first()).toBeVisible();
     // private notes draft (staff-only)
     await page.locator('#staff-notes-form textarea[name="summary"]').fill('Ate well this week.');
     await page.locator('#staff-notes-form input[name="goals"]').fill('Add protein at breakfast');
     await page.locator('#staff-notes-form textarea[name="private_notes"]').fill('Watch sodium, private.');
     await page.locator('#staff-notes-form button[type="submit"]').click();
+    // the submit refetches the appointment (repaint); wait for it before the share submit
+    await page.waitForResponse(/\/api\/v1\/staff\/appointments\/[^/]+\/notes/, { timeout: 20000 }).catch(() => undefined);
     await expect(page.getByText(/Notes saved|guardadas/i).first()).toBeVisible();
     // customer cannot read the unshared summary
     const api = await baseRequest.newContext({ baseURL: BASE });
@@ -213,6 +219,8 @@ test.describe('dietitian journey', () => {
     }, customer);
     expect(creditValue, 'customer listed in credits').not.toBe('');
     await page.locator('#sched-credit-client').selectOption(creditValue);
+    // let the ledger fetch land before touching the form (same repaint race as notes)
+    await expect(page.locator('#staff-adjust-form input[name="client_id"]')).toHaveValue(creditValue);
     await page.locator('#staff-adjust-form input[name="delta"]').fill('2');
     const reason = page.locator('#staff-adjust-form select[name="reason"], #staff-adjust-form input[name="reason"]');
     if (await reason.count()) {
