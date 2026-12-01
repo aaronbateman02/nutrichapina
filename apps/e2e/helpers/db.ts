@@ -120,12 +120,6 @@ export async function cleanScope(scope = RUN_ID): Promise<Record<string, number>
     await del('availability_rules', `DELETE FROM availability_rules WHERE provider_id IN (SELECT id FROM providers WHERE user_id IN ${users})`);
     await del('availability_exceptions', `DELETE FROM availability_exceptions WHERE provider_id IN (SELECT id FROM providers WHERE user_id IN ${users})`);
     await del('providers', `DELETE FROM providers WHERE user_id IN ${users}`);
-    // recipes authored by run users (contents/images/items cascade from revisions)
-    await del('plan_approval_events', `DELETE FROM plan_approval_events WHERE actor_id IN ${users}`);
-    await del('recipe_revisions', `DELETE FROM recipe_revisions WHERE created_by IN ${users}`);
-    await del('recipes', `DELETE FROM recipes WHERE created_by IN ${users}`);
-    // run-scoped ingredients (translations/conversions cascade)
-    await c.query(`DELETE FROM ingredients WHERE canonical_name LIKE 'E2E ${scope} %'`);
     await c.query('COMMIT');
   } catch (e) {
     await c.query('ROLLBACK');

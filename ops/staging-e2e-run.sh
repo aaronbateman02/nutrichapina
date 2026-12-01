@@ -26,6 +26,8 @@ docker run --rm --network=host \
   mcr.microsoft.com/playwright:v1.49.0-noble /bin/bash -c '
     set -euo pipefail
     cd /e2e
+    export PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+    ls /ms-playwright 2>/dev/null || npx playwright install chromium
     npm ci --no-audit --no-fund 2>&1 | tail -1
     npx playwright test "$@" 2>&1
   ' -- "$@" 2>&1 | tee "$LOG" | tail -30
