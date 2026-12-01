@@ -1,5 +1,6 @@
 import './setup.js';
 import { describe, it, expect, beforeAll } from 'vitest';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { pool } from '../src/db.js';
 import { migrate } from '../src/migrate.js';
@@ -166,7 +167,7 @@ describe('M6.5 full-program groceries', () => {
     expect(slots.status).toBe(200);
     const start = (slots.body.data.slots as { start_utc: string }[])[0].start_utc;
     const bk = await cust.post('/api/v1/me/consultations/appointments').send({
-      provider_id: pid, start_utc: start, duration_min: 30, kind: 'paid', idempotency_key: `m65-n8-${Date.now()}`,
+      provider_id: pid, start_utc: start, duration_min: 30, kind: 'paid', idempotency_key: randomUUID(),
     });
     expect(bk.status).toBe(201);
     const appt = bk.body.data.id as string;
