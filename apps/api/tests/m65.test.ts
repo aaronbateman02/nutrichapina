@@ -235,6 +235,33 @@ describe('M6.5 full-program groceries', () => {
     expect(ev2.rows[0].n).toBe('1');
   });
 
+  it('S13 onboarding drafts persist server-side without completing', async () => {
+    const cid = await seedUser('m65draft@example.com', 'draft-pass-123', ['customer']);
+    const c = await loginAs('m65draft@example.com', 'draft-pass-123');
+    // step-1 style partial save: merges, stays incomplete, no consent event
+    expect((await c.put('/api/v1/me/intake').send({ goals: ['steady energy'], cultural_prefs: 'Sunday soups' })).status).toBe(200);
+    // household draft merges independently
+    expect((await c.put('/api/v1/me/household').send({ household_size: 4, shared_dinner: true, cooking_minutes: 30, skill: 'comfortable', store: 'other', delivery_cadence: 'weekly' })).status).toBe(200);
+    // step-3 style partial save merges without wiping step-1 answers
+    expect((await c.put('/api/v1/me/intake').send({ allergies: ['peanut'] })).status).toBe(200);
+    const got = await c.get('/api/v1/me/intake');
+    expect(got.body.data.goals).toEqual(['steady energy']);
+    expect(got.body.data.cultural_prefs).toBe('Sunday soups');
+    expect(got.body.data.allergies).toEqual(['peanut']);
+    expect(got.body.data.completed_at).toBeNull();
+    const hh = await pool.query('SELECT household_size FROM household_preferences WHERE user_id=$1', [cid]);
+    expect(Number(hh.rows[0].household_size)).toBe(4);
+    const ev = await pool.query<{ n: string }>('SELECT COUNT(*)::text AS n FROM consent_events WHERE user_id=$1', [cid]);
+    expect(ev.rows[0].n).toBe('0');
+    await pool.query('DELETE FROM audit_events WHERE actor_id=$1', [cid]);
+    await pool.query('DELETE FROM consent_events WHERE user_id=$1', [cid]);
+    await pool.query('DELETE FROM client_intake WHERE client_id=$1', [cid]);
+    await pool.query('DELETE FROM household_preferences WHERE user_id=$1', [cid]);
+    await pool.query('DELETE FROM client_profiles WHERE user_id=$1', [cid]);
+    await pool.query('DELETE FROM user_roles WHERE user_id=$1', [cid]);
+    await pool.query('DELETE FROM users WHERE id=$1', [cid]);
+  });
+
   it('S12 same-origin check honors ports (proxy must forward $http_host)', async () => {
     // mismatched port (proxy dropped it): blocked
     const bad = await request(app).post('/api/v1/auth/register')

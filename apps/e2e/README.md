@@ -50,6 +50,8 @@ npx playwright test tests/customer.journey.spec.ts
 npx playwright test tests/dietitian.journey.spec.ts
 npx playwright test tests/negative.spec.ts
 npx playwright test tests/isolation.spec.ts
+npx playwright test tests/onboarding-privacy.spec.ts
+npx playwright test tests/auth-startup.spec.ts
 ```
 
 Or on the staging host: `bash ops/staging-e2e-stack.sh up && bash ops/staging-e2e-run.sh`
@@ -90,6 +92,16 @@ drawer draft survives full reload, mobile 320px sign-in/out.
 **Isolation** (`tests/isolation.spec.ts`): creates rows across every
 customer-owned table in an isolated sub-scope, runs cleanup, asserts zero
 leftovers + rerun safety + no collateral damage.
+
+**Onboarding privacy** (`tests/onboarding-privacy.spec.ts`): drafts persist
+through the authenticated intake/household endpoints (never localStorage);
+reload and logout/login resume from the server; localStorage is asserted
+clean of intake values; legacy `obDraftVals` entries are purged on boot.
+
+**Auth startup** (`tests/auth-startup.spec.ts`): slow session check shows a
+neutral loading state with no demo content, resolving into honest
+signed-out or signed-in UI; unreachable check shows an explicit error with
+retry instead of silent guest mode.
 
 ## Fixtures & cleanup
 
