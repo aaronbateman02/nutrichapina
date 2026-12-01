@@ -101,7 +101,10 @@ test.describe('dietitian journey', () => {
     await page.locator(`[data-action="client"]`).first().click();
     await expect(page.getByText(customer).first()).toBeVisible();
     await expect(page.getByText(/Sunday soups|steady energy/i).first()).toBeVisible();
-    await page.locator('[data-action="close-modal"], [data-action="sched-close"]').first().click().catch(() => undefined);
+    // close the drawer via its own button: on narrow screens the backdrop's
+    // center sits under the full-width drawer, so a bare backdrop click is a no-op
+    await page.locator('.drawer [data-action="close-modal"]').click();
+    await expect(page.locator('.drawer').first()).toHaveCount(0);
 
     // recipe review: open the seeded published recipe (read-only review)
     await gotoRoute(page, /Recipe library|Recetario/i);

@@ -157,8 +157,8 @@ test.describe('customer journey', () => {
     expect(detail.ok()).toBeTruthy();
 
     // 14-16. groceries for all four weeks + pantry adjustment updates totals
-    // (scoped to main content: on mobile the sidebar nav holds same-named buttons)
-    await page.locator('main').getByRole('button', { name: T('groceries|shopping|compras', 'compras|lista') }).first().click();
+    // (hamburger-aware: on mobile the sidebar nav is hidden until opened)
+    await gotoRoute(page, T('groceries|shopping', 'compras'));
     const segments = page.locator('[data-action="srv-segment"]');
     expect(await segments.count()).toBeGreaterThanOrEqual(4);
     for (let i = 0; i < 4; i++) {
@@ -166,6 +166,11 @@ test.describe('customer journey', () => {
       await expect(page.locator('.shopping-row, .empty').first()).toBeVisible();
     }
     await segments.nth(0).click();
+    await expect(page.locator('.shopping-row .qty').first()).toBeVisible();
+    // let the segment fetch land before touching row controls: a repaint
+    // between actionability check and dispatch detaches the target and the
+    // click becomes a silent no-op (no request, no state change)
+    await page.waitForResponse(/\/api\/v1\/me\/groceries\?[^ ]*from_day=1/, { timeout: 20000 }).catch(() => undefined);
     const before = await page.locator('.shopping-row .qty').first().textContent();
     await page.locator('[data-action="srv-pantry"]').first().click();
     await expect(async () => {
@@ -180,7 +185,7 @@ test.describe('customer journey', () => {
     await expect(page.getByText(/\/ 84/).first()).toBeVisible();
 
     // 19-20. book a consultation, confirm credit reservation
-    await page.locator('main').getByRole('button', { name: T('consult', 'consulta') }).first().click();
+    await gotoRoute(page, T('consultations|consult', 'consultas'));
     await page.locator('#con-find, [data-action="con-find"]').first().click();
     const slotBtn = page.locator('[data-action="con-book"]').first();
     await expect(slotBtn).toBeVisible({ timeout: 20000 });
