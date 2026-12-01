@@ -18,7 +18,7 @@ config/disabled default; safe to build without the final answer.
 | D09 | Personalization boundary: what needs professional review | OPEN | Only dietitian-approved revisions publishable (M2); no auto-personalization |
 | D10 | Privacy/data retention, HIPAA applicability, vendor contracts, consent text | OPEN | Fictional staging data only; no real health data anywhere |
 | D11 | Sales tax / Stripe Tax, receipts, disclosures | DECIDED 2026-11-26: Stripe Tax at checkout, configured before live; test mode ignores tax | No live checkout; test mode only when keys exist |
-| D12 | Retailer partnerships + authorized scope | OPEN | Manual grocery export only |
+| D12 | Retailer partnerships + authorized scope | UNDER REVIEW 2026-12-01 (M7): Composio Instacart feasibility track opened — toolkit INSTACART@20260618_00 verified on paper, live execution blocked on a human-provisioned Composio project API key; commercial authorization unresolved. Manual grocery export only until both gates pass |
 | D13 | Calendar provider, availability, video visits, staff roster | OPEN | Availability adapter interface; no live booking |
 | D14 | Nutrition data source + review policy | OPEN | `verified:false` default; estimates labeled illustrative, never seeded as approved |
 | D15 | Support contact, bio/credentials, approved EN/ES copy | OPEN | No fabricated claims; placeholder content only |
