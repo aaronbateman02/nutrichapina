@@ -1,0 +1,58 @@
+// Shared authenticated fixtures (Finding 3).
+// Storage states are captured once in global setup via real UI login;
+// every test gets a FRESH browser context with that state plus an explicit
+// assertion that the session belongs to the intended account.
+import { test as base, expect, Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const STATE_DIR = join(__dirname, '..', 'state');
+
+function stateFile(name: string): string {
+  return join(STATE_DIR, name);
+}
+
+export async function expectCustomerAuthed(page: Page, email: string): Promise<void> {
+  const authed = await page.evaluate(
+    (want) => (window as unknown as { __ncAccount?: { email?: string } }).__ncAccount?.email === want,
+    email,
+  );
+  expect(authed, `browser is not authenticated as ${email}`).toBe(true);
+  // guard against passing via the fictional guest/demo interface
+  await expect(page.getByText(/Marisol/).first()).toHaveCount(0);
+}
+
+export async function expectStaffAuthed(page: Page): Promise<void> {
+  await expect(page.getByText('LIVE - STAFF SESSION').first()).toBeVisible();
+  await expect(page.getByText(/STAFF DEMO/).first()).toHaveCount(0);
+}
+
+export function customerEmail(): string {
+  return readFileSync(join(STATE_DIR, 'customer-email.txt'), 'utf8').trim();
+}
+
+type Fixtures = {
+  customerPage: Page;
+  staffPage: Page;
+};
+
+export const test = base.extend<Fixtures>({
+  customerPage: async ({ browser }, use) => {
+    const ctx = await browser.newContext({ storageState: stateFile('customer.json') });
+    const page = await ctx.newPage();
+    await page.goto('/dashboard/');
+    await expectCustomerAuthed(page, customerEmail());
+    await use(page);
+    await ctx.close();
+  },
+  staffPage: async ({ browser }, use) => {
+    const ctx = await browser.newContext({ storageState: stateFile('staff.json') });
+    const page = await ctx.newPage();
+    await page.goto('/manage/');
+    await expectStaffAuthed(page);
+    await use(page);
+    await ctx.close();
+  },
+});
+
+export { expect };

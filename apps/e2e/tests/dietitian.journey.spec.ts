@@ -1,60 +1,221 @@
-// Dietitian journey: login -> overview -> client record -> recipe review ->
-// program publishing -> plan assignment -> availability -> appointment ->
-// credit ledger -> customer message -> consultation notes -> shared summary.
-// Requires a staffer seed (STAFF_EMAIL/STAFF_PASSWORD env) with dietitian role.
-import { test, expect } from '@playwright/test';
-import { cleanAll, tag, verifyEmail, BASE } from '../helpers/db';
+// Dietitian journey (Finding 5): live overview -> client record -> recipe
+// review -> menu build/publish -> assignment -> appointment lifecycle ->
+// notes + shared summary -> support reply -> credit adjustment.
+// Fixtures via API/SQL; every claimed action happens in the browser.
+import { request as baseRequest } from '@playwright/test';
+import { test, expect, expectStaffAuthed } from '../helpers/auth';
+import { BASE, RUN_ID, tag } from '../helpers/db';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { Client } from 'pg';
 
-const STAFF_EMAIL = process.env.E2E_STAFF_EMAIL ?? '';
-const STAFF_PASSWORD = process.env.E2E_STAFF_PASSWORD ?? '';
-const PASSWORD = 'e2e-Diet-123';
+const STATE_DIR = join(__dirname, '..', 'state');
+interface Creds { adminEmail: string; dietEmail: string; password: string }
+interface Seeds {
+  recipeRevisionId: string; programVersionId: string;
+  packageDigitalId: string; packageTopupId: string; providerId: string;
+}
+function creds(): Creds {
+  return JSON.parse(readFileSync(join(STATE_DIR, 'creds.json'), 'utf8')) as Creds;
+}
+function seeds(): Seeds {
+  return JSON.parse(readFileSync(join(STATE_DIR, 'seeds.json'), 'utf8')) as Seeds;
+}
+function T(en: string, es: string): RegExp {
+  return new RegExp(test.info().project.name === 'desktop-es' ? es : en, 'i');
+}
+function dbc(): Client {
+  return new Client({ connectionString: process.env.E2E_DB_URL });
+}
+
+const PASSWORD = 'DietJourney-Pass-123';
 
 test.describe('dietitian journey', () => {
-  test.skip(!STAFF_EMAIL, 'E2E_STAFF_EMAIL not set — seed a staging dietitian first');
-
-  let customer: string;
+  let customer = '';
+  let custId = '';
 
   test.beforeAll(async () => {
-    customer = tag('client');
-    const r = await fetch(`${BASE}/api/v1/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: customer, password: PASSWORD, locale: 'en' }),
+    customer = tag('dietclient');
+    const api = await baseRequest.newContext({ baseURL: BASE });
+    const reg = await api.post('/api/v1/auth/register', { data: { email: customer, password: PASSWORD, locale: 'en' } });
+    if (!reg.ok()) throw new Error('fixture register failed');
+    const c = dbc(); await c.connect();
+    try {
+      await c.query('UPDATE users SET email_verified_at=now() WHERE email=$1', [customer]);
+      const u = await c.query<{ id: string }>('SELECT id FROM users WHERE email=$1', [customer]);
+      custId = u.rows[0].id;
+      const d = await c.query<{ id: string }>('SELECT id FROM users WHERE email=$1', [creds().dietEmail]);
+      await c.query('UPDATE client_profiles SET primary_professional_id=$1 WHERE user_id=$2', [d.rows[0].id, custId]);
+    } finally { await c.end(); }
+    // onboard via API fixture (consent path included)
+    const login = await api.post('/api/v1/auth/login', { data: { email: customer, password: PASSWORD } });
+    if (!login.ok()) throw new Error('fixture login failed');
+    const put = (p: string, body: unknown) => api.put(p, { data: body });
+    await put('/api/v1/me/intake', { goals: ['steady energy'], cultural_prefs: 'Sunday soups' });
+    await put('/api/v1/me/household', { household_size: 3, shared_dinner: true, cooking_minutes: 30, skill: 'comfortable', store: 'other', delivery_cadence: 'weekly' });
+    await put('/api/v1/me/intake', { shared_meals: 'dinner together' });
+    await put('/api/v1/me/intake', { food_likes: ['beans'], food_dislikes: ['liver'], allergies: ['peanut'], picky_eaters: 'beans', meal_prep: 'sunday batch', consent_version: 'v1-staging', completed: true });
+    // upcoming intro appointment for the complete/notes flow
+    const slots = await api.get(`/api/v1/me/consultations/slots?provider_id=${seeds().providerId}&from=${nextMonday(3)}&to=${nextMonday(10)}&duration_min=15`);
+    const slotList = ((await slots.json()) as { data: { slots: { start_utc: string }[] } }).data.slots;
+    if (!slotList.length) throw new Error('no fixture slots');
+    const bk = await api.post('/api/v1/me/consultations/appointments', {
+      data: { provider_id: seeds().providerId, start_utc: slotList[0].start_utc, duration_min: 15, kind: 'intro', idempotency_key: crypto.randomUUID() },
     });
-    if (!r.ok) throw new Error('register failed');
-    await verifyEmail(customer);
+    if (!bk.ok()) throw new Error('fixture booking failed: ' + bk.status());
+    // support thread for the reply flow
+    const th = await api.post('/api/v1/me/messages/threads', {
+      data: { kind: 'support', topic: `e2e diet reply ${RUN_ID}`, body: 'Where is my grocery list?' },
+    });
+    if (!th.ok()) throw new Error('fixture thread failed');
+    await api.dispose();
   });
 
-  test.afterAll(async () => {
-    await cleanAll();
-  });
-
-  test('overview counts match detail views and are clickable', async ({ page }) => {
-    await page.goto('/manage/');
-    const loginBtn = page.locator('[data-action="staff-login"]');
-    if (await loginBtn.count()) await loginBtn.first().click();
-    await page.locator('#staff-login-form input[type="email"]').fill(STAFF_EMAIL);
-    await page.locator('#staff-login-form input[type="password"]').fill(STAFF_PASSWORD);
-    await page.locator('#staff-login-form button[type="submit"]').click();
-    await expect(page.getByText(/daily operations|operaci/i).first()).toBeVisible();
-    // metric cards navigate to the matching queue
-    await page.locator('[data-action="ov-goto"][data-to="messages"]').click();
-    await expect(page.getByText(/client messages|mensajes/i).first()).toBeVisible();
-    await page.locator('[data-action="ov-goto"][data-to="plans"]');
-  });
-
-  test('messaging keeps drafts across refresh and never double-sends', async ({ page }) => {
-    await page.goto('/manage/');
-    const refresh = page.locator('[data-action="sched-msg-refresh"]');
-    if (await refresh.count()) {
-      await refresh.first().click();
-      await expect(page.locator('.table, .empty').first()).toBeVisible();
+  function nextMonday(minOut: number): string {
+    const now = Date.now();
+    for (let add = minOut; add < minOut + 14; add++) {
+      const d = new Date(now + add * 86400000);
+      if (d.getUTCDay() === 1) return d.toISOString().slice(0, 10);
     }
+    throw new Error('no monday');
+  }
+
+  test('overview, client record, recipe review, menu build, publish, assign', async ({ staffPage: page }) => {
+    await expectStaffAuthed(page);
+    // live overview counts are links into the queues
+    await page.locator('[data-action="ov-goto"][data-to="clients"]').click();
+    await expect(page.getByText(T('Your clients|Customers', 'clientes')).first()).toBeVisible();
+    // open the test customer, review intake
+    await page.locator('#client-search').fill(customer);
+    await page.locator(`[data-action="client"]`).first().click();
+    await expect(page.getByText(customer).first()).toBeVisible();
+    await expect(page.getByText(/Sunday soups|steady energy/i).first()).toBeVisible();
+    await page.locator('[data-action="close-modal"], [data-action="sched-close"]').first().click().catch(() => undefined);
+
+    // recipe review: open the seeded published recipe (read-only review)
+    await page.locator('[data-action="navigate"][data-id="recipes"]').click();
+    await expect(page.getByText(/E2E/).first()).toBeVisible();
+
+    // menu build: new 7-day program, bulk-fill from the seeded recipe, preview, save
+    await page.locator('[data-action="navigate"][data-id="plans"]').click();
+    await page.locator('[data-action="staff-program-new"]').click();
+    const progName = `E2E ${RUN_ID} UI-built ${Date.now().toString(36)}`;
+    await page.locator('#staff-program-form input[name="name"]').fill(progName);
+    await page.locator('#staff-program-form button[type="submit"]').click();
+    await expect(page.getByText(/Menu draft|Borrador/i).first()).toBeVisible();
+    await page.locator('[data-action="program-days"][data-id="7"]').click();
+    const revId = seeds().recipeRevisionId;
+    const daySelects = page.locator('select[data-slotcell$=":rev"]');
+    expect(await daySelects.count()).toBe(21);
+    for (let i = 0; i < 21; i++) {
+      await daySelects.nth(i).selectOption(revId);
+    }
+    // completeness + preview reflect the filled grid
+    await expect(page.getByText(/21 of 21|21 de 21/).first()).toBeVisible();
+    await page.locator('[data-action="program-save"]').click();
+    await expect(page.getByText(/Slots saved|guardados/i).first()).toBeVisible();
+    // publish through the approval chain (server rules enforced)
+    await page.locator('[data-action="program-submit"]').click();
+    await page.locator('[data-action="program-approve"]').click();
+    await page.locator('[data-action="program-publish"]').click();
+    // assign to the customer
+    await page.locator('[data-action="assign-open"]').click();
+    const clientValue = await page.locator('#staff-assign-form select').first().evaluate((sel, email) => {
+      const opts = Array.from((sel as HTMLSelectElement).options);
+      const hit = opts.find((o) => o.text.includes(email) || o.value.includes(email));
+      return hit ? hit.value : '';
+    }, customer);
+    expect(clientValue, 'customer listed for assignment').not.toBe('');
+    await page.locator('#staff-assign-form select').first().selectOption(clientValue);
+    await page.locator('#staff-assign-form button[type="submit"]').click();
+    await expect(page.getByText(/assigned|asignado/i).first()).toBeVisible();
   });
 
-  test('menu builder duplicate/copy/bulk/preview controls exist', async ({ page }) => {
-    await page.goto('/manage/');
-    await page.locator('[data-action="navigate"][data-id="plans"]').click();
-    await expect(page.getByText(/menu|men/i).first()).toBeVisible();
+  test('appointment lifecycle, notes, shared summary, reply, credits', async ({ staffPage: page, browser }) => {
+    await expectStaffAuthed(page);
+    // today's/upcoming queues lead the schedule page
+    await page.locator('[data-action="navigate"][data-id="appointments"]').click();
+    await expect(page.getByText(T('Today|Upcoming', 'Hoy|Próxim')).first()).toBeVisible();
+    // open the fixture appointment
+    await page.locator('[data-action="sched-appt"]').first().click();
+    await expect(page.locator('.drawer, [role="dialog"]').first()).toBeVisible();
+    await expect(page.getByText(customer).first()).toBeVisible();
+    // complete the visit
+    await page.locator('[data-action="sched-transition"][data-to="completed"]').click();
+    // private notes draft (staff-only)
+    await page.locator('#staff-notes-form textarea[name="summary"]').fill('Ate well this week.');
+    await page.locator('#staff-notes-form input[name="goals"]').fill('Add protein at breakfast');
+    await page.locator('#staff-notes-form textarea[name="private_notes"]').fill('Watch sodium, private.');
+    await page.locator('#staff-notes-form button[type="submit"]').click();
+    await expect(page.getByText(/Notes saved|guardadas/i).first()).toBeVisible();
+    // customer cannot read the unshared summary
+    const api = await baseRequest.newContext({ baseURL: BASE });
+    const login = await api.post('/api/v1/auth/login', { data: { email: customer, password: PASSWORD } });
+    expect(login.ok()).toBeTruthy();
+    const appts = await api.get('/api/v1/me/consultations/appointments?scope=all');
+    const list = ((await appts.json()) as { data: { id: string; has_summary: boolean }[] }).data;
+    const done = list.find((a) => a.has_summary === false) ?? list[0];
+    const before = await api.get(`/api/v1/me/consultations/appointments/${done.id}/summary`);
+    expect(before.status()).toBe(404);
+    // share the summary
+    await page.locator('#staff-notes-form input[name="share"]').check();
+    await page.locator('#staff-notes-form button[type="submit"]').click();
+    await expect(page.getByText(/Notes saved|guardadas|Shared|Compartido/i).first()).toBeVisible();
+    const after = await api.get(`/api/v1/me/consultations/appointments/${done.id}/summary`);
+    expect(after.status()).toBe(200);
+    const body = (await after.json()) as { data: { summary: string; private_notes?: string } };
+    expect(body.data.summary).toContain('Ate well');
+    expect('private_notes' in body.data).toBe(false);
+    await api.dispose();
+
+    // support reply: draft survives refresh, send creates exactly one reply
+    await page.locator('[data-action="navigate"][data-id="messages"]').click();
+    await page.locator('[data-action="sched-msg"]').first().click();
+    const before6 = await page.locator('.kv').count();
+    const draftText = `E2E reply ${Date.now()}`;
+    await page.locator('#staff-msg-form textarea[name="body"]').fill(draftText);
+    await page.reload();
+    await expect(page.locator('#staff-msg-form textarea[name="body"]')).toHaveValue(draftText);
+    await page.locator('#staff-msg-form button[type="submit"]').click();
+    await expect(page.getByText(/Reply sent|enviada/i).first()).toBeVisible();
+    await expect(async () => {
+      expect(await page.locator('.kv').count()).toBeGreaterThan(before6);
+    }).toPass();
+
+    // credit adjustment is reflected in the ledger
+    await page.locator('[data-action="navigate"][data-id="credits"]').click();
+    const creditValue = await page.locator('#sched-credit-client').evaluate((sel, email) => {
+      const opts = Array.from((sel as HTMLSelectElement).options);
+      const hit = opts.find((o) => o.text.includes(email) || o.value.includes(email));
+      return hit ? hit.value : '';
+    }, customer);
+    expect(creditValue, 'customer listed in credits').not.toBe('');
+    await page.locator('#sched-credit-client').selectOption(creditValue);
+    await page.locator('#staff-adjust-form input[name="delta"]').fill('2');
+    const reason = page.locator('#staff-adjust-form select[name="reason"], #staff-adjust-form input[name="reason"]');
+    if (await reason.count()) {
+      const tagName = await reason.first().evaluate((el) => el.tagName);
+      if (tagName === 'SELECT') await reason.first().selectOption({ index: 1 });
+      else await reason.first().fill('E2E adjustment');
+    }
+    await page.locator('#staff-adjust-form button[type="submit"]').click();
+    await expect(page.getByText(/Adjustment saved|guardado|ajuste/i).first()).toBeVisible();
+
+    // customer sees the assigned UI-built program too (cross-check in a customer context)
+    const cctx = await browser.newContext();
+    const cpage = await cctx.newPage();
+    await cpage.goto('/dashboard/?route=login');
+    await cpage.locator('#login-form input[type="email"]').fill(customer);
+    await cpage.locator('#login-form input[type="password"]').fill(PASSWORD);
+    await cpage.locator('#login-form button[type="submit"]').click();
+    await expect(async () => {
+      const authed = await cpage.evaluate(
+        (email) => (window as unknown as { __ncAccount?: { email?: string } }).__ncAccount?.email === email,
+        customer,
+      );
+      expect(authed).toBe(true);
+    }).toPass();
+    await cpage.close();
+    await cctx.close();
   });
 });

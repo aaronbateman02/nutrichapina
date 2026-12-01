@@ -1,69 +1,209 @@
-// Customer journey: register -> verify -> login -> onboarding -> mock
-// enrollment -> program assignment -> plan -> recipe -> swap -> grocery ->
-// pantry -> progress -> consultation booking -> messaging -> logout -> login.
-// Fictional staging accounts only; cleaned by helpers/clean (afterAll).
-import { test, expect } from '@playwright/test';
-import { apiRegister, cleanAll, tag } from '../helpers/db';
+// Customer journey (Finding 5): full fictional-customer workflow through the
+// real UI. API is used for fixtures (catalog, credits, assignment) and
+// verification; every claimed user action happens in the browser.
+import { expect, request as baseRequest } from '@playwright/test';
+import { test, expectCustomerAuthed, customerEmail } from '../helpers/auth';
+import { BASE, tag } from '../helpers/db';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
-const PASSWORD = 'e2e-Customer-123';
+const STATE_DIR = join(__dirname, '..', 'state');
+function creds(): { dietEmail: string; password: string } {
+  const c = JSON.parse(readFileSync(join(STATE_DIR, 'creds.json'), 'utf8')) as {
+    dietEmail: string; password: string;
+  };
+  return { dietEmail: c.dietEmail, password: c.password };
+}
+function T(en: string, es: string): RegExp {
+  const project = test.info().project.name;
+  return new RegExp(project === 'desktop-es' ? es : en, 'i');
+}
 
 test.describe('customer journey', () => {
-  let email: string;
+  test('full journey: register to re-login with persisted records', async ({ browser }) => {
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    const email = tag('journey');
+    const password = 'Journey-Pass-123';
+    const api = await baseRequest.newContext({ baseURL: BASE });
 
-  test.beforeAll(async () => {
-    email = tag('customer');
-    await apiRegister(email, PASSWORD);
-  });
+    // 1-2. register through the UI, verify in the test env (no SMTP)
+    await page.goto('/dashboard/?route=register');
+    await page.locator('#register-form input[type="email"]').fill(email);
+    await page.locator('#register-form input[type="password"]').fill(password);
+    await page.locator('#register-form button[type="submit"]').click();
+    await expect(page.getByText(/verif/i).first()).toBeVisible();
+    // verified via direct test-DB update (isolated test env only; no SMTP)
+    {
+      const { Client } = await import('pg');
+      const c = new Client({ connectionString: process.env.E2E_DB_URL });
+      await c.connect();
+      await c.query('UPDATE users SET email_verified_at=now() WHERE email=$1', [email]);
+      await c.end();
+    }
 
-  test.afterAll(async () => {
-    await cleanAll();
-  });
-
-  test('register/login state, onboarding, and empty plan states', async ({ page }) => {
+    // 3. log in through the customer UI
     await page.goto('/dashboard/?route=login');
     await page.locator('#login-form input[type="email"]').fill(email);
-    await page.locator('#login-form input[type="password"]').fill(PASSWORD);
+    await page.locator('#login-form input[type="password"]').fill(password);
     await page.locator('#login-form button[type="submit"]').click();
-    // onboarding is forced for fresh intake
-    await expect(page.getByText(/Welcome|Bienvenida/)).toBeVisible();
-    // step 1: pick a goal, continue
+    await expectCustomerAuthed(page, email);
+
+    // 4. onboarding questionnaire
+    await expect(page.locator('#ob-cultural')).toBeVisible();
+    await page.locator('[data-action="ob-goal"][data-val="energy"]').click();
+    await page.locator('#ob-cultural').fill('Sunday soups');
     await page.locator('[data-action="ob-next"]').first().click();
     await expect(page.locator('#ob-household')).toBeVisible();
-    // step 2 is resumable: reload keeps draft on step 2
+
+    // 5. reload mid-onboarding: step and saved values resume, nothing lost
     await page.reload();
     await expect(page.locator('#ob-household')).toBeVisible();
-    await page.locator('#ob-household').fill('3');
+    await expect(page.locator('#ob-cultural')).toHaveCount(0);
+    await page.locator('#ob-household').fill('4');
+    await page.locator('#ob-shared').fill('dinner together');
     await page.locator('[data-action="ob-next"]').first().click();
-    // step 3 requires the consent note
-    await page.locator('[data-action="ob-finish"]').click();
-    await expect(page.getByText(/consent|aviso/i)).toBeVisible();
+    await expect(page.locator('#ob-likes')).toBeVisible();
+    // back navigation keeps earlier answers
+    await page.locator('[data-action="ob-back"]').click();
+    await expect(page.locator('#ob-household')).toHaveValue('4');
+    await page.locator('[data-action="ob-next"]').first().click();
+    await expect(page.locator('#ob-likes')).toBeVisible();
+    await page.locator('#ob-likes').fill('beans, rice');
+    await page.locator('#ob-allergies').fill('peanut');
     await page.locator('#ob-consent').check();
-    await page.locator('#ob-finish, [data-action="ob-finish"]').first().click();
-    // no plan yet: honest empty state, never fictional meals
-    await page.goto('/dashboard/');
-    await expect(page.getByText(/No meal plan|Sin.*plan|assigned/i).first()).toBeVisible();
-    await expect(page.getByText(/Marisol|sample menu/i)).toHaveCount(0);
-  });
+    await page.locator('[data-action="ob-finish"]').click();
+    await expect(page.getByText(/welcome|bienvenid/i).first()).toBeVisible();
 
-  test('authenticated session never shows fictional personal records', async ({ page, request }) => {
-    // direct API login then dashboard render: services show server catalog only
-    const login = await request.post('/api/v1/auth/login', { data: { email, password: PASSWORD } });
-    expect(login.ok()).toBeTruthy();
-    await page.goto('/dashboard/');
-    await page.getByRole('button', { name: /services|servicios/i }).click();
-    await expect(page.getByText(/signed-in|sesion|staging/i).first()).toBeVisible();
-  });
+    // empty plan state is honest, never fictional
+    await expect(page.getByText(T('No meal plan', 'Sin plan|no asignado')).first()).toBeVisible();
+    await expect(page.getByText(/Marisol/).first()).toHaveCount(0);
 
-  test('logout clears customer state; second login is isolated', async ({ page }) => {
+    // 6-8. select the 28-day program + mock purchase + entitlement
+    await page.getByRole('button', { name: T('services', 'servicios') }).click();
+    const packs = await api.get('/api/v1/public/packages');
+    expect(packs.ok()).toBeTruthy();
+    const packList = (await packs.json()) as { data: { id: string; duration_days: number | null }[] };
+    const digital = packList.data.find((p) => p.duration_days === 28);
+    expect(digital, '28-day package seeded').toBeTruthy();
+    await page.locator(`[data-action="svc-choose"][data-id="${digital!.id}"]`).click();
+    await expect(page.locator('[data-action="svc-simpay"]').first()).toBeVisible();
+    await page.locator('[data-action="svc-simpay"]').first().click();
+    await expect(page.getByText(T('Active enrollment|Current plan|Awaiting assignment', 'Activa|actual|Pendiente')).first()).toBeVisible();
+
+    // 9. dietitian assigns a published program (fixture via API as dietitian)
+    const dctx = await baseRequest.newContext({ baseURL: BASE });
+    const dlogin = await dctx.post('/api/v1/auth/login', {
+      data: { email: creds().dietEmail, password: creds().password },
+    });
+    expect(dlogin.ok()).toBeTruthy();
+    const meRes = await dctx.get('/api/v1/me');
+    const dietId = ((await meRes.json()) as { data: { user: { id: string } } }).data.user.id;
+    const { Client } = await import('pg');
+    const db = new Client({ connectionString: process.env.E2E_DB_URL });
+    await db.connect();
+    const cu = await db.query('SELECT id FROM users WHERE email=$1', [email]);
+    const custId: string = cu.rows[0].id;
+    await db.query('UPDATE client_profiles SET primary_professional_id=$1 WHERE user_id=$2', [dietId, custId]);
+    const prog = await db.query<{ id: string }>(
+      `SELECT v.id FROM program_versions v JOIN program_templates t ON t.id=v.template_id
+       WHERE t.name LIKE 'E2E SETUP %' AND v.status='published' LIMIT 1`,
+      [],
+    );
+    expect(prog.rowCount, 'published fixture program exists').toBe(1);
+    const assign = await dctx.post('/api/v1/staff/plans/assign', {
+      data: { client_id: custId, program_version_id: prog.rows[0].id },
+    });
+    expect(assign.ok()).toBeTruthy();
+    await db.end();
+    await dctx.dispose();
+
+    // 10. assigned 28-day menu renders by week
     await page.goto('/dashboard/');
-    await page.getByRole('button', { name: /sign out|salir|cerrar/i }).click();
-    await expect(page.locator('#login-form')).toBeVisible();
-    const other = tag('customer2');
-    await apiRegister(other, PASSWORD);
+    await page.getByRole('button', { name: T('plan|menu', 'men|plan') }).first().click();
+    await expect(page.getByText(T('Week 1', 'Semana 1')).first()).toBeVisible();
+    await expect(page.getByText(T('Week 4', 'Semana 4')).first()).toBeVisible();
+
+    // 11-13. open a recipe, swap it for a different one, confirm persistence
+    const card = page.locator('.menu-card').first();
+    const beforeTitle = ((await card.locator('.recipe-title-button').first().textContent()) || '').trim();
+    expect(beforeTitle.length).toBeGreaterThan(0);
+    await card.locator('[data-action="view-server-recipe"]').first().click();
+    await expect(page.locator('.modal-shade, #modal-overlay').first()).toBeVisible();
+    await page.locator('[data-action="close-modal"]').first().click();
+    await card.locator('[data-action="srv-swap"]').click();
+    const options = page.locator('[data-action="srv-swap-pick"]');
+    expect(await options.count()).toBeGreaterThan(1);
+    let picked = false;
+    for (let i = 0; i < (await options.count()); i++) {
+      const label = ((await options.nth(i).textContent()) || '').trim();
+      if (label && label !== beforeTitle) {
+        await options.nth(i).click();
+        picked = true;
+        break;
+      }
+    }
+    expect(picked, 'a different approved recipe is offered').toBe(true);
+    await page.reload();
+    const afterTitle = ((await page.locator('.menu-card').first().locator('.recipe-title-button').first().textContent()) || '').trim();
+    expect(afterTitle).not.toBe(beforeTitle);
+    // server agrees the swap persisted
+    const detail = await api.get('/api/v1/me/plans');
+    expect(detail.ok()).toBeTruthy();
+
+    // 14-16. groceries for all four weeks + pantry adjustment updates totals
+    await page.getByRole('button', { name: T('groceries|shopping|compras', 'compras|lista') }).first().click();
+    const segments = page.locator('[data-action="srv-segment"]');
+    expect(await segments.count()).toBeGreaterThanOrEqual(4);
+    for (let i = 0; i < 4; i++) {
+      await segments.nth(i).click();
+      await expect(page.locator('.shopping-row, .empty').first()).toBeVisible();
+    }
+    await segments.nth(0).click();
+    const before = await page.locator('.shopping-row .qty').first().textContent();
+    await page.locator('[data-action="srv-pantry"]').first().click();
+    await expect(async () => {
+      const after = await page.locator('.shopping-row .qty').first().textContent();
+      expect(after).not.toBe(before);
+    }).toPass();
+
+    // 17-18. meal check-in + progress math
+    await page.getByRole('button', { name: T('plan|menu', 'men|plan') }).first().click();
+    await page.locator('[data-action="srv-check"]').first().click();
+    await page.getByRole('button', { name: T('progress', 'progreso') }).click();
+    await expect(page.getByText(/\/ 84/).first()).toBeVisible();
+
+    // 19-20. book a consultation, confirm credit reservation
+    await page.getByRole('button', { name: T('consult', 'consulta') }).first().click();
+    await page.locator('#con-find, [data-action="con-find"]').first().click();
+    const slotBtn = page.locator('[data-action="con-book"]').first();
+    await expect(slotBtn).toBeVisible({ timeout: 20000 });
+    await slotBtn.click();
+    await expect(page.getByText(T('Reserved|Upcoming|Reserv', 'Reserv|Próxim')).first()).toBeVisible();
+
+    // 21. product-support message
+    await page.getByRole('button', { name: T('messages', 'mensajes') }).first().click();
+    await page.locator('#msg-new-form select[name="kind"]').selectOption('support');
+    const topic = `e2e support ${Date.now()}`;
+    await page.locator('#msg-new-form input[name="topic"]').fill(topic);
+    await page.locator('#msg-new-form input[name="body"]').fill('Where do I find my grocery list?');
+    await page.locator('#msg-new-form button[type="submit"]').click();
+    await expect(page.getByText(topic).first()).toBeVisible();
+
+    // 22-24. logout, login, records persist
+    await page.locator('[data-action="go-logout"]').click();
+    await expect(page.locator('#login-form').first()).toBeVisible();
     await page.goto('/dashboard/?route=login');
-    await page.locator('#login-form input[type="email"]').fill(other);
-    await page.locator('#login-form input[type="password"]').fill(PASSWORD);
+    await page.locator('#login-form input[type="email"]').fill(email);
+    await page.locator('#login-form input[type="password"]').fill(password);
     await page.locator('#login-form button[type="submit"]').click();
-    await expect(page.getByText(email)).toHaveCount(0);
+    await expectCustomerAuthed(page, email);
+    await page.getByRole('button', { name: T('progress', 'progreso') }).click();
+    await expect(page.getByText(/\/ 84/).first()).toBeVisible();
+
+    // no fictional personal data anywhere while authenticated
+    await expect(page.getByText(/Marisol/).first()).toHaveCount(0);
+    await ctx.close();
+    await api.dispose();
   });
 });

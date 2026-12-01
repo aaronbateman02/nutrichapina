@@ -1,17 +1,21 @@
 {
   "name": "nutrichapina-e2e",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scripts": {
     "install:browsers": "playwright install --with-deps chromium",
+    "typecheck": "tsc --noEmit",
     "test": "playwright test",
     "test:customer": "playwright test tests/customer.journey.spec.ts",
     "test:dietitian": "playwright test tests/dietitian.journey.spec.ts",
-    "test:negative": "playwright test tests/negative.spec.ts"
+    "test:negative": "playwright test tests/negative.spec.ts",
+    "test:isolation": "playwright test tests/isolation.spec.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.49.0",
     "@types/node": "^22.0.0",
+    "@types/pg": "^8.23.1",
+    "bcryptjs": "^3.0.0",
     "pg": "^8.13.0",
     "typescript": "^5.7.0"
   }
