@@ -868,6 +868,7 @@
       const j=await r.json().catch(()=>null);
       if(!(j&&j.data&&j.data.user&&j.data.user.email)){window.__ncAuthState='guest';render();return;}
       window.__ncAccount={email:j.data.user.email,id:j.data.user.id};
+      window.__ncAuthState='authed';
       try{
         const p=await (await fetch('/api/v1/me/plans',{credentials:'same-origin'})).json().catch(()=>null);
         if(p&&Array.isArray(p.data)&&p.data.length){
@@ -886,7 +887,7 @@
         }
       }catch(e){}
       render();
-    }catch(e){window.__ncAuthState='failed';render();}
+    }catch(e){if(!window.__ncAccount)window.__ncAuthState='failed';render();}
   }
   purgeLegacyDrafts();
   probeAccount().then(()=>refreshServerState());

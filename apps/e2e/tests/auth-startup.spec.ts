@@ -79,8 +79,11 @@ base.describe('auth startup', () => {
     await page.reload();
     await expect(page.getByText(LOADING).first()).toBeVisible();
     await expect(page.getByText(/Marisol/).first()).toHaveCount(0);
-    // back in as themselves (server state resumes), never the demo
+    // back in as themselves (server state resumes), never the demo;
+    // the loading state must be gone, not just covered
     await waitForAuthed(page, email);
+    await expect(page.getByText(LOADING).first()).toHaveCount(0);
+    await expect(page.locator('#ob-cultural')).toBeVisible();
     await expect(page.getByText(/Marisol/).first()).toHaveCount(0);
     await ctx.close();
   });
