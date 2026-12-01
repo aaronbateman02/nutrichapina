@@ -199,6 +199,11 @@ test.describe('dietitian journey', () => {
     expect('private_notes' in body.data).toBe(false);
     await api.dispose();
 
+    // close the appointment drawer: its backdrop covers sidebar nav, so the
+    // next gotoRoute would retry until timeout (real users close it too)
+    await page.locator('.drawer [data-action="sched-close"]').click();
+    await expect(page.locator('.drawer').first()).toHaveCount(0);
+
     // support reply: draft survives refresh, send creates exactly one reply
     await gotoRoute(page, /Client messages|Mensajes/i);
     await page.locator('[data-action="sched-msg"]').first().click();
@@ -217,6 +222,9 @@ test.describe('dietitian journey', () => {
     await expect(async () => {
       expect(await page.locator('.kv').count()).toBeGreaterThan(before6);
     }).toPass();
+    // close the thread drawer before leaving (same backdrop-blocking reason)
+    await page.locator('.drawer [data-action="msg-back"]').click();
+    await expect(page.locator('.drawer').first()).toHaveCount(0);
 
     // credit adjustment is reflected in the ledger
     await gotoRoute(page, /Consultation credits|itos/i);
