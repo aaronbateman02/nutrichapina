@@ -354,14 +354,7 @@
     if(action==='srv-segment'){state.segment=Number(el.dataset.val);window.__ncGroceries=null;if(!window.__ncAccount)save();render();return;}
     if(action==='srv-groceries-retry'){window.__ncGroceries=null;render();return;}
     if(action==='srv-cadence'){state.cadence=el.dataset.val;state.segment=0;window.__ncGroceries=null;if(!window.__ncAccount)save();render();return;}
-    if(action==='srv-pantry'){try{
-      const cur=await sj('/api/v1/me/pantry');const have={};if(cur.ok&&Array.isArray(cur.j.data))cur.j.data.forEach(p=>{have[p.ingredient_id]={ingredient_id:p.ingredient_id,quantity:Number(p.quantity),unit:p.unit}});
-      const id=el.dataset.id;
-      if(have[id])delete have[id];
-      else{const row=((window.__ncGroceries&&window.__ncGroceries.data&&window.__ncGroceries.data.items)||[]).find(x=>x.ingredient_id===id);if(row)have[id]={ingredient_id:id,quantity:row.quantity,unit:row.unit};}
-      const r=await sj('/api/v1/me/pantry',{method:'PUT',body:JSON.stringify({items:Object.values(have)})});
-      if(r.ok){window.__ncGroceries=null;await reloadPlan();toast(t('saved'))}else toast((r.j&&r.j.error&&r.j.error.message)||'Error');
-    }catch(e){toast('Error')}return;}
+    if(action==='srv-pantry'){toggleServerPantry(el.dataset.id);return;}
     if(action==='srv-copy'){const G=window.__ncGroceries&&window.__ncGroceries.data;if(!G)return;const lines=[`Nutri Chapina · ${G.from_day}-${G.to_day}`,...(G.items||[]).filter(x=>Number(x.quantity)>0).map(x=>`${x.name} — ${x.quantity} ${x.unit}`)];const value=lines.join('\n');try{await navigator.clipboard.writeText(value);}catch(_){const a=document.createElement('textarea');a.value=value;document.body.append(a);a.select();document.execCommand('copy');a.remove();}toast(t('copySuccess'));return;}
     if(action==='srv-refl'){try{const m=document.getElementById('srv-mood');const b=document.getElementById('srv-refl');const r=await sj('/api/v1/me/reflections',{method:'POST',body:JSON.stringify({week_start:mondayOfWeek(new Date()),mood:m?m.value:'good',body:b?b.value:''})});if(r.ok){await reloadPlan();toast(t('progSaved'))}else toast((r.j&&r.j.error&&r.j.error.message)||'Error')}catch(e){toast('Error')}return;}
     if(action==='msg-open'){msgOpen(el.dataset.id);return;}
@@ -386,7 +379,7 @@
   });
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal){modal=null;render();}});
   document.addEventListener('click',e=>{if(e.target.id==='modal-overlay'){modal=null;render();}});
-  document.addEventListener('change',e=>{if(e.target.id==='session-type'){document.getElementById('duration-wrap').hidden=e.target.value!=='paid';}if(e.target.matches('input[data-action="checked-grocery"]')){state.checked[e.target.dataset.id]=e.target.checked;save();}});
+  document.addEventListener('change',e=>{if(e.target.id==='session-type'){document.getElementById('duration-wrap').hidden=e.target.value!=='paid';}if(e.target.matches('input[data-action="checked-grocery"]')){state.checked[e.target.dataset.id]=e.target.checked;save();}if(e.target.matches('input[data-action="srv-pantry"]')){toggleServerPantry(e.target.dataset.id);}});
   document.addEventListener('input',e=>{try{const t=e.target;if(t&&t.id&&(OB_FIELDS[t.id]!==undefined||t.id==='ob-consent'))syncObInputs();}catch(_){}});
   document.addEventListener('change',e=>{try{const t=e.target;if(t&&t.id&&(OB_FIELDS[t.id]!==undefined||t.id==='ob-consent'))syncObInputs();}catch(_){}});
   document.addEventListener('submit',e=>{if(e.target.id==='login-form'){e.preventDefault();const d=new FormData(e.target);sj('/api/v1/auth/login',{method:'POST',body:JSON.stringify({email:String(d.get('email')||'').trim(),password:String(d.get('password')||'')})}).then(async r=>{if(r.ok){save();ncClearAll();state.route='overview';await probeAccount().then(()=>{loadAccountState();return refreshServerState();});toast(t('saved'));}else if(r.j&&r.j.error&&r.j.error.code==='unverified'){state.route='verify';render();toast(t('unverifiedGo'));}else toast((r.j&&r.j.error&&r.j.error.message)||t('authFail'))});return;}
@@ -443,6 +436,16 @@
       if(window.__ncIntake&&window.__ncIntake.completed_at){window.__ncIntakeDraft=null;state.obDraftVals=null;}else{state.route='onboarding';if([1,2,3].indexOf(state.obStep)<0)state.obStep=resumeObStep();}
       window.__ncReady=true;render();conRefresh();msgRefresh();
     }catch(e){}
+  }
+  async function toggleServerPantry(id){
+    if(!id)return;
+    try{
+      const cur=await sj('/api/v1/me/pantry');const have={};if(cur.ok&&Array.isArray(cur.j.data))cur.j.data.forEach(p=>{have[p.ingredient_id]={ingredient_id:p.ingredient_id,quantity:Number(p.quantity),unit:p.unit}});
+      if(have[id])delete have[id];
+      else{const row=((window.__ncGroceries&&window.__ncGroceries.data&&window.__ncGroceries.data.items)||[]).find(x=>x.ingredient_id===id);if(row)have[id]={ingredient_id:id,quantity:row.quantity,unit:row.unit};}
+      const r=await sj('/api/v1/me/pantry',{method:'PUT',body:JSON.stringify({items:Object.values(have)})});
+      if(r.ok){window.__ncGroceries=null;await reloadPlan();toast(t('saved'))}else{render();toast((r.j&&r.j.error&&r.j.error.message)||'Error');}
+    }catch(e){render();toast('Error')}
   }
   async function reloadPlan(){
     try{
