@@ -3,6 +3,7 @@
 // in a fresh context; assertions hit UI state and backend results.
 import { test as base, expect, request as baseRequest } from '@playwright/test';
 import { BASE, RUN_ID, tag, fileNS } from '../helpers/db';
+import { gotoRoute } from '../helpers/auth';
 const NS = fileNS();
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -77,6 +78,8 @@ base.describe('negative journeys', () => {
     const cust = await baseRequest.newContext({ baseURL: BASE });
     await cust.post('/api/v1/auth/login', { data: { email, password: PW } });
     // history is preserved in the list, but the plan body is unreachable
+    await cust.put('/api/v1/me/intake', { data: { goals: ['steady energy'], consent_version: 'v1-staging', completed: true } });
+    await cust.put('/api/v1/me/household', { data: { household_size: 2 } });
     const plans = await cust.get('/api/v1/me/plans');
     expect(plans.ok()).toBeTruthy();
     const planId = ((await plans.json()) as { data: { id: string }[] }).data[0].id;
@@ -205,8 +208,10 @@ base.describe('negative journeys', () => {
     await a2.post('/api/v1/auth/login', { data: { email: e2, password: PW } });
     const slots = await a1.get(`/api/v1/me/consultations/slots?provider_id=${seeds().providerId}&from=${nextMonday(3)}&to=${nextMonday(10)}&duration_min=15`);
     const list = ((await slots.json()) as { data: { slots: { start_utc: string }[] } }).data.slots;
-    // pick a slot far out to avoid fixture collisions
-    const target = list[list.length - 1].start_utc;
+    // namespace-hashed slot: parallel projects race different slots
+    let hsh = 0;
+    for (let ci = 0; ci < NS.length; ci++) hsh = (hsh * 31 + NS.charCodeAt(ci)) >>> 0;
+    const target = list[hsh % list.length].start_utc;
     const mk = (api: typeof a1, em: string) =>
       api.post('/api/v1/me/consultations/appointments', {
         data: { provider_id: seeds().providerId, start_utc: target, duration_min: 15, kind: 'intro', idempotency_key: crypto.randomUUID() },
@@ -307,7 +312,7 @@ base.describe('negative journeys', () => {
     await page.locator('#login-form input[type="email"]').fill(email);
     await page.locator('#login-form input[type="password"]').fill(PW);
     await page.locator('#login-form button[type="submit"]').click();
-    await page.getByRole('button', { name: /messages|mensajes/i }).first().click();
+    await gotoRoute(page, /messages|mensajes/i);
     await expect(page.getByText(/No messages|no hay|Sin hilos|empty/i).first()).toBeVisible();
     await page.waitForTimeout(2500);
     expect(calls, 'threads endpoint called repeatedly').toBeLessThanOrEqual(3);

@@ -57,6 +57,9 @@ test.describe('dietitian journey', () => {
     await put('/api/v1/me/intake', { shared_meals: 'dinner together' });
     await put('/api/v1/me/intake', { food_likes: ['beans'], food_dislikes: ['liver'], allergies: ['peanut'], picky_eaters: 'beans', meal_prep: 'sunday batch', consent_version: 'v1-staging', completed: true });
     // upcoming intro appointment for the complete/notes flow
+    const mine = await api.get('/api/v1/me/consultations/appointments?scope=all');
+    const upcoming = ((await mine.json()) as { data: { status: string; start_utc: string }[] }).data.filter((a) => ["requested", "confirmed"].indexOf(a.status) >= 0 && new Date(a.start_utc).getTime() > Date.now());
+    if (!upcoming.length) {
     const slots = await api.get(`/api/v1/me/consultations/slots?provider_id=${seeds().providerId}&from=${nextMonday(3)}&to=${nextMonday(10)}&duration_min=15`);
     const slotList = ((await slots.json()) as { data: { slots: { start_utc: string }[] } }).data.slots;
     if (!slotList.length) throw new Error('no fixture slots');
@@ -68,6 +71,7 @@ test.describe('dietitian journey', () => {
       if (bk.ok()) { booked = true; break; }
     }
     if (!booked) throw new Error('fixture booking failed on all slots');
+    }
     // support thread for the reply flow
     const th = await api.post('/api/v1/me/messages/threads', {
       data: { kind: 'support', topic: `e2e diet reply ${RUN_ID}`, body: 'Where is my grocery list?' },

@@ -27,6 +27,14 @@ export async function expectStaffAuthed(page: Page): Promise<void> {
   await expect(page.getByText(/STAFF DEMO/).first()).toHaveCount(0);
 }
 
+export async function gotoRoute(page: Page, name: string | RegExp): Promise<void> {
+  const ham = page.locator(".hamburger");
+  try {
+    if (await ham.isVisible({ timeout: 1500 })) await ham.click();
+  } catch (e) { /* desktop: no hamburger */ }
+  await page.getByRole("button", { name }).first().click();
+}
+
 export function customerEmail(): string {
   return readFileSync(join(STATE_DIR, 'customer-email.txt'), 'utf8').trim();
 }
