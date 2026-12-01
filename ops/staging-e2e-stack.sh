@@ -22,6 +22,11 @@ COOKIE_SECURE=false
 ALLOW_DEBUG_OUTBOX=true
 DATABASE_URL=postgres://nutri:${PASS}@nutrichapina-postgres:5432/nutrichapina_test
 JWT_SECRET=${JWT}
+# TEST-ONLY: a full 3-project browser run outlasts the 15-minute production
+# access-token lifetime, and fixture storage states are captured once at
+# setup. This extends lifetime in the isolated test stack only; prod and
+# staging keep the 15-minute default (auth checks unchanged).
+ACCESS_TOKEN_TTL=300m
 UPLOAD_DIR=/tmp/e2e-uploads
 AI_PROVIDER=none
 AI_MODEL=none

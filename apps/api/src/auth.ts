@@ -10,7 +10,18 @@ export interface SessionUser { id: string; roles: Role[] }
 
 const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET) throw new Error('JWT_SECRET is required');
-const ACCESS_TTL = '15m';
+// Access-token lifetime. Production default is 15 minutes; the isolated e2e
+// stack sets a longer TEST-ONLY value (ACCESS_TOKEN_TTL) because a full
+// browser run outlasts 15 minutes. Authorization checks are unchanged —
+// only the lifetime knob moves, and only where explicitly configured.
+function parseTtl(s: string): number {
+  const m = /^(\d+)\s*(ms|s|m|h|d)?$/.exec(s.trim());
+  if (!m) throw new Error('invalid ACCESS_TOKEN_TTL (examples: 15m, 2h, 300m)');
+  const n = Number(m[1]);
+  const mult = m[2] === 'ms' ? 1 : m[2] === 's' ? 1000 : m[2] === 'h' ? 3600000 : m[2] === 'd' ? 86400000 : 60000;
+  return n * mult;
+}
+const ACCESS_TTL_MS = parseTtl(process.env.ACCESS_TOKEN_TTL ?? '15m');
 
 export async function hashPassword(pw: string): Promise<string> {
   return bcrypt.hash(pw, 12);
@@ -25,7 +36,7 @@ export function tokenHash(t: string): string {
   return createHash('sha256').update(t).digest('hex');
 }
 export function signAccess(u: SessionUser): string {
-  return jwt.sign({ sub: u.id, roles: u.roles }, JWT_SECRET as string, { expiresIn: ACCESS_TTL });
+  return jwt.sign({ sub: u.id, roles: u.roles }, JWT_SECRET as string, { expiresIn: Math.floor(ACCESS_TTL_MS / 1000) });
 }
 export function verifyAccess(token: string): SessionUser | null {
   try {
@@ -42,7 +53,7 @@ const REFRESH_COOKIE = 'nc_rt';
 const secure = process.env.COOKIE_SECURE !== 'false';
 
 export function setAuthCookies(res: Response, access: string, refresh: string): void {
-  res.cookie(ACCESS_COOKIE, access, { httpOnly: true, secure, sameSite: 'lax', maxAge: 15 * 60 * 1000, path: '/' });
+  res.cookie(ACCESS_COOKIE, access, { httpOnly: true, secure, sameSite: 'lax', maxAge: ACCESS_TTL_MS, path: '/' });
   res.cookie(REFRESH_COOKIE, refresh, { httpOnly: true, secure, sameSite: 'lax', maxAge: 30 * 24 * 3600 * 1000, path: '/api/v1/auth' });
 }
 export function clearAuthCookies(res: Response): void {

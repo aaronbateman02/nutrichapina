@@ -157,7 +157,8 @@ test.describe('customer journey', () => {
     expect(detail.ok()).toBeTruthy();
 
     // 14-16. groceries for all four weeks + pantry adjustment updates totals
-    await page.getByRole('button', { name: T('groceries|shopping|compras', 'compras|lista') }).first().click();
+    // (scoped to main content: on mobile the sidebar nav holds same-named buttons)
+    await page.locator('main').getByRole('button', { name: T('groceries|shopping|compras', 'compras|lista') }).first().click();
     const segments = page.locator('[data-action="srv-segment"]');
     expect(await segments.count()).toBeGreaterThanOrEqual(4);
     for (let i = 0; i < 4; i++) {
@@ -179,7 +180,7 @@ test.describe('customer journey', () => {
     await expect(page.getByText(/\/ 84/).first()).toBeVisible();
 
     // 19-20. book a consultation, confirm credit reservation
-    await page.getByRole('button', { name: T('consult', 'consulta') }).first().click();
+    await page.locator('main').getByRole('button', { name: T('consult', 'consulta') }).first().click();
     await page.locator('#con-find, [data-action="con-find"]').first().click();
     const slotBtn = page.locator('[data-action="con-book"]').first();
     await expect(slotBtn).toBeVisible({ timeout: 20000 });

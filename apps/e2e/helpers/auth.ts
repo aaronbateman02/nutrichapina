@@ -23,8 +23,8 @@ export async function expectCustomerAuthed(page: Page, email: string): Promise<v
 }
 
 export async function expectStaffAuthed(page: Page): Promise<void> {
-  await expect(page.getByText('LIVE - STAFF SESSION').first()).toBeVisible();
-  await expect(page.getByText(/STAFF DEMO/).first()).toHaveCount(0);
+  await expect(page.getByText(/LIVE - STAFF SESSION|EN VIVO/).first()).toBeVisible();
+  await expect(page.getByText(/STAFF DEMO|DEMO INTERNA/).first()).toHaveCount(0);
 }
 
 export async function gotoRoute(page: Page, name: string | RegExp): Promise<void> {
@@ -62,8 +62,14 @@ export const test = base.extend<Fixtures>({
     await use(page);
     await ctx.close();
   },
-  staffPage: async ({ browser }, use) => {
+  staffPage: async ({ browser }, use, testInfo) => {
     const ctx = await browser.newContext({ storageState: stateFile('staff.json') });
+    // The manage console reads its language from localStorage at boot (it
+    // does not follow the browser locale), so set it explicitly per project.
+    // This makes desktop-es exercise the real Spanish UI, not English.
+    if (testInfo.project.name === 'desktop-es') {
+      await ctx.addInitScript(() => localStorage.setItem('nutri-admin-lang', 'es'));
+    }
     const page = await ctx.newPage();
     await page.goto('/manage/');
     await expectStaffAuthed(page);

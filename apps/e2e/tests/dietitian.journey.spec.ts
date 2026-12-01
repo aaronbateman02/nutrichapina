@@ -108,7 +108,7 @@ test.describe('dietitian journey', () => {
     await expect(page.getByText(/E2E/).first()).toBeVisible();
 
     // menu build: new 7-day program, bulk-fill from the seeded recipe, preview, save
-    await gotoRoute(page, /Menu approvals|Menu review|revision/i);
+    await gotoRoute(page, /Menu approvals|Aprobaci/i);
     await page.locator('[data-action="staff-program-new"]').click();
     const progName = `E2E ${RUN_ID} UI-built ${Date.now().toString(36)}`;
     await page.locator('#staff-program-form input[name="name"]').fill(progName);
@@ -153,8 +153,10 @@ test.describe('dietitian journey', () => {
     await page.locator('[data-action="sched-appt"]').first().click();
     await expect(page.locator('.drawer, [role="dialog"]').first()).toBeVisible();
     await expect(page.getByText(customer).first()).toBeVisible();
-    // complete the visit
+    // complete the visit, waiting for the drawer to repaint on the new
+    // status before touching the notes form (the transition refetches).
     await page.locator('[data-action="sched-transition"][data-to="completed"]').click();
+    await expect(page.locator('.drawer').getByText(/Completed|Completada/i).first()).toBeVisible();
     // private notes draft (staff-only)
     await page.locator('#staff-notes-form textarea[name="summary"]').fill('Ate well this week.');
     await page.locator('#staff-notes-form input[name="goals"]').fill('Add protein at breakfast');
@@ -182,12 +184,16 @@ test.describe('dietitian journey', () => {
     await api.dispose();
 
     // support reply: draft survives refresh, send creates exactly one reply
-    await gotoRoute(page, /Client messages|Mensajes de clientes|Messages/i);
+    await gotoRoute(page, /Client messages|Mensajes/i);
     await page.locator('[data-action="sched-msg"]').first().click();
     const before6 = await page.locator('.kv').count();
     const draftText = `E2E reply ${Date.now()}`;
     await page.locator('#staff-msg-form textarea[name="body"]').fill(draftText);
     await page.reload();
+    // the open drawer is not restored by reload; reopening the thread must
+    // show the preserved draft (it is stored per-thread in localStorage)
+    await gotoRoute(page, /Client messages|Mensajes/i);
+    await page.locator('[data-action="sched-msg"]').first().click();
     await expect(page.locator('#staff-msg-form textarea[name="body"]')).toHaveValue(draftText);
     await page.locator('#staff-msg-form button[type="submit"]').click();
     await expect(page.getByText(/Reply sent|enviada/i).first()).toBeVisible();
