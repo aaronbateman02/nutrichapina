@@ -49,6 +49,7 @@ test.describe('customer journey', () => {
     await page.locator('#login-form input[type="password"]').fill(password);
     await page.locator('#login-form button[type="submit"]').click();
     await expectCustomerAuthed(page, email);
+    await api.post('/api/v1/auth/login', { data: { email, password } });
 
     // 4. onboarding questionnaire
     await expect(page.locator('#ob-cultural')).toBeVisible();
@@ -91,6 +92,14 @@ test.describe('customer journey', () => {
     await expect(page.locator('[data-action="svc-simpay"]').first()).toBeVisible();
     await page.locator('[data-action="svc-simpay"]').first().click();
     await expect(page.getByText(T('Active enrollment|Current plan|Awaiting assignment', 'Activa|actual|Pendiente')).first()).toBeVisible();
+    // top-up credits for the paid booking below (mock purchase via the same UI)
+    const topup = packList.data.find((p) => (p as { credit_grant?: number }).credit_grant === 2);
+    expect(topup, 'top-up package seeded').toBeTruthy();
+    await page.locator(`[data-action="svc-choose"][data-id="${topup!.id}"]`).click();
+    await expect(page.locator('[data-action="svc-simpay"]').first()).toBeVisible();
+    await page.locator('[data-action="svc-simpay"]').first().click();
+    const balAfterTopup = await api.get('/api/v1/me/consultations/credits');
+    expect(((await balAfterTopup.json()) as { data: { balance: { available: number } } }).data.balance.available).toBeGreaterThanOrEqual(2);
 
     // 9. dietitian assigns a published program (fixture via API as dietitian)
     const dctx = await baseRequest.newContext({ baseURL: BASE });
@@ -106,14 +115,9 @@ test.describe('customer journey', () => {
     const cu = await db.query('SELECT id FROM users WHERE email=$1', [email]);
     const custId: string = cu.rows[0].id;
     await db.query('UPDATE client_profiles SET primary_professional_id=$1 WHERE user_id=$2', [dietId, custId]);
-    const prog = await db.query<{ id: string }>(
-      `SELECT v.id FROM program_versions v JOIN program_templates t ON t.id=v.template_id
-       WHERE t.name LIKE 'E2E SETUP %' AND v.status='published' LIMIT 1`,
-      [],
-    );
-    expect(prog.rowCount, 'published fixture program exists').toBe(1);
+    const stateSeeds = JSON.parse(readFileSync(join(STATE_DIR, 'seeds.json'), 'utf8')) as { programVersionId: string };
     const assign = await dctx.post('/api/v1/staff/plans/assign', {
-      data: { client_id: custId, program_version_id: prog.rows[0].id },
+      data: { client_id: custId, program_version_id: stateSeeds.programVersionId },
     });
     expect(assign.ok()).toBeTruthy();
     await db.end();
@@ -181,6 +185,10 @@ test.describe('customer journey', () => {
     await expect(slotBtn).toBeVisible({ timeout: 20000 });
     await slotBtn.click();
     await expect(page.getByText(T('Reserved|Upcoming|Reserv', 'Reserv|Próxim')).first()).toBeVisible();
+    const balAfter = await api.get('/api/v1/me/consultations/credits');
+    const bal = ((await balAfter.json()) as { data: { balance: { available: number; held: number } } }).data.balance;
+    expect(bal.held).toBe(1);
+    expect(bal.available).toBe(1);
 
     // 21. product-support message
     await page.getByRole('button', { name: T('messages', 'mensajes') }).first().click();
@@ -193,7 +201,7 @@ test.describe('customer journey', () => {
 
     // 22-24. logout, login, records persist
     await page.locator('[data-action="go-logout"]').click();
-    await expect(page.locator('#login-form').first()).toBeVisible();
+    await expect(page.locator('[data-action="go-login"]').first()).toBeVisible();
     await page.goto('/dashboard/?route=login');
     await page.locator('#login-form input[type="email"]').fill(email);
     await page.locator('#login-form input[type="password"]').fill(password);

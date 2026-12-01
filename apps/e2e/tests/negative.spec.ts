@@ -4,6 +4,7 @@
 import { test as base, expect, request as baseRequest } from '@playwright/test';
 import { BASE, RUN_ID, tag, fileNS } from '../helpers/db';
 import { gotoRoute } from '../helpers/auth';
+import { mockPurchase } from '../helpers/fixtures';
 const NS = fileNS();
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -206,7 +207,10 @@ base.describe('negative journeys', () => {
     const a2 = await baseRequest.newContext({ baseURL: BASE });
     await a1.post('/api/v1/auth/login', { data: { email: e1, password: PW } });
     await a2.post('/api/v1/auth/login', { data: { email: e2, password: PW } });
-    const slots = await a1.get(`/api/v1/me/consultations/slots?provider_id=${seeds().providerId}&from=${nextMonday(3)}&to=${nextMonday(10)}&duration_min=15`);
+    const seeds = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'state', 'seeds.json'), 'utf8'));
+    await mockPurchase(a1, seeds.packageTopupId);
+    await mockPurchase(a2, seeds.packageTopupId);
+    const slots = await a1.get(`/api/v1/me/consultations/slots?provider_id=${seeds().providerId}&from=${nextMonday(3)}&to=${nextMonday(10)}&duration_min=30`);
     const list = ((await slots.json()) as { data: { slots: { start_utc: string }[] } }).data.slots;
     // namespace-hashed slot: parallel projects race different slots
     let hsh = 0;
@@ -214,7 +218,7 @@ base.describe('negative journeys', () => {
     const target = list[hsh % list.length].start_utc;
     const mk = (api: typeof a1, em: string) =>
       api.post('/api/v1/me/consultations/appointments', {
-        data: { provider_id: seeds().providerId, start_utc: target, duration_min: 15, kind: 'intro', idempotency_key: crypto.randomUUID() },
+        data: { provider_id: seeds().providerId, start_utc: target, duration_min: 30, kind: 'paid', idempotency_key: crypto.randomUUID() },
       });
     const [r1, r2] = await Promise.all([mk(a1, e1), mk(a2, e2)]);
     const codes = [r1.status(), r2.status()].sort();

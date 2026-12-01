@@ -5,6 +5,7 @@
 import { request as baseRequest } from '@playwright/test';
 import { test, expect, expectStaffAuthed } from '../helpers/auth';
 import { BASE, RUN_ID, tag, fileNS } from '../helpers/db';
+import { mockPurchase } from '../helpers/fixtures';
 const NS = fileNS();
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -60,6 +61,7 @@ test.describe('dietitian journey', () => {
     const mine = await api.get('/api/v1/me/consultations/appointments?scope=all');
     const upcoming = ((await mine.json()) as { data: { status: string; start_utc: string }[] }).data.filter((a) => ["requested", "confirmed"].indexOf(a.status) >= 0 && new Date(a.start_utc).getTime() > Date.now());
     if (!upcoming.length) {
+    await mockPurchase(api, seeds().packageTopupId);
     const slots = await api.get(`/api/v1/me/consultations/slots?provider_id=${seeds().providerId}&from=${nextMonday(3)}&to=${nextMonday(10)}&duration_min=15`);
     const slotList = ((await slots.json()) as { data: { slots: { start_utc: string }[] } }).data.slots;
     if (!slotList.length) throw new Error('no fixture slots');
