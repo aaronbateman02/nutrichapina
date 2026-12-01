@@ -117,7 +117,7 @@ describe('M3 mock checkout + entitlements', () => {
     const xcust = await cust.post('/api/v1/billing/checkout').send({ package_version_id: pub });
     const xevt = { id: 'evt_test_003', type: 'checkout.session.completed', data: { object: { id: xcust.body.data.session_id, metadata: { order_id: xcust.body.data.order_id } } } };
     expect((await other.post('/api/v1/webhooks/stripe').send(xevt)).status).toBe(403);
-    expect((await request(app).post('/api/v1/webhooks/stripe').send(xevt)).status).toBe(403);
+    expect((await request(app).post('/api/v1/webhooks/stripe').send(xevt)).status).toBe(401);
   });
 
   it('T22 refunds default to manual review with no auto-revoke', async () => {

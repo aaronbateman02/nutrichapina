@@ -6,6 +6,8 @@
   'use strict';
   const STORE = 'nutri-chapina-portal-demo-v1';
   const LANGUAGE_STORE = 'nutriChapinaLanguage';
+  const storeKey=()=>STORE+'::'+(window.__ncAccount&&window.__ncAccount.email?String(window.__ncAccount.email).toLowerCase():'guest');
+  function readState(key){try{return JSON.parse(localStorage.getItem(key)||'{}')||{}}catch(_){return{}}}
   const DAY_KEYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
   const SLOT_KEYS = ['breakfast','lunch','dinner'];
   const ingredients = {
@@ -99,13 +101,13 @@
     bookingSaved:'Demo request saved locally (not sent)',requestRemoved:'Demo request removed',useAnother:'Choose an alternative',dayWord:'Day',unitAbbrev:'pc',introNoCredits:'Free · 0 credits',
     chooseTier:'Demo view',guidedShort:'Guided member',digitalShort:'Digital customer',loading:'Loading your space',noItems:'No items for this period',
     obTitle:'Welcome — let\'s set up your plan',obSub:'Three quick steps. You can change everything later in Preferences.',obStep1:'Your goals',obGoals:'What do you want from your plan? (pick any)',obGoalEnergy:'Steady energy',obGoalWeight:'Healthy weight',obGoalFamily:'Family-friendly meals',obGoalBudget:'Save on groceries',obCultural:'Food traditions to honor',obNext:'Continue',obBack:'Back',
-    obStep2:'Your household & kitchen',obStep3:'Foods & sensitivities',obLikes:'Foods you love (comma-separated)',obDislikes:'Foods to avoid (comma-separated)',obAllergies:'Allergies (comma-separated)',obFinish:'Finish setup',obDone:'Setup complete — welcome in!',
-    svcChoose:'Choose plan',svcMockNote:'Test mode: no real charge. Choosing creates a mock order you can simulate paying below.',svcSimPay:'Simulate payment',svcPaid:'Active',svcEnroll:'Your enrollments',svcIntro:'Includes a free 15-minute introduction',svcNoPlans:'No services published yet.',
+    obStep2:'Your household & kitchen',obRequired:'Required',obOptional:'Optional',obShared:'Shared family meals',obBudget:'Weekly grocery budget ($)',obPicky:'Foods children avoid',obMealPrep:'Meal prep preferences',obConsent:'I understand this is general nutrition guidance, not medical advice',obNeedConsent:'Please tick the consent note to finish setup.',obStep3:'Foods & sensitivities',obLikes:'Foods you love (comma-separated)',obDislikes:'Foods to avoid (comma-separated)',obAllergies:'Allergies (comma-separated)',obFinish:'Finish setup',obDone:'Setup complete — welcome in!',
+    svcChoose:'Choose plan',svcCurrent:'Current plan',svcMockNote:'Test mode: no real charge. Choosing creates a mock order you can simulate paying below.',svcSimPay:'Simulate payment',svcPaid:'Active',svcEnroll:'Your enrollments',svcIntro:'Includes a free 15-minute introduction',svcNoPlans:'No services published yet.',
     planCheck:'Mark eaten',planDone:'Eaten',planSwap:'Swap',planSwapTitle:'Choose an approved alternative',planSwapped:'Meal swapped',planSwapBlocked:'Blocked: conflicts with your recorded allergies',
     grocHave:'I have this',grocPantry:'Already at home',grocRange:'Shopping period',grocEmpty:'Nothing to buy for this period',
-    progReflect:'Weekly reflection',progMood:'How was your week?',progSave:'Save reflection',progSaved:'Reflection saved',progPast:'Past reflections',
+    progReflect:'Weekly reflection',progTotal:'Program check-ins',conWeeks:'Weeks',progMood:'How was your week?',progSave:'Save reflection',progSaved:'Reflection saved',progPast:'Past reflections',
     prefIntake:'Your foods & sensitivities',prefGoals:'Goals (comma-separated)',prefSaveIntake:'Save food profile',
-    signIn:'Sign in',signUp:'Create account',email:'Email',password:'Password (10+ characters)',noAccount:'New here? Create an account',haveAccount:'Already have an account? Sign in',verifyNotice:'Account created. Check your email for the verification link, then sign in. (Staging: no real email is sent.)',authFail:'Sign in failed. Check your email and password.',regFail:'Could not create the account. Maybe it already exists.',signOut:'Sign out',
+    signIn:'Sign in',signUp:'Create account',email:'Email',password:'Password (10+ characters)',noAccount:'New here? Create an account',haveAccount:'Already have an account? Sign in',verifyNotice:'Account created. Check your email for the verification link, then sign in. (Staging: no real email is sent.)',authFail:'Sign in failed. Check your email and password.',regFail:'Could not create the account. Maybe it already exists.',signOut:'Sign out',sessExpired:'Session expired. Please sign in again.',authCheck:'Checking your session…',authFailed:'Could not reach your account',authFailedSub:'Check your connection and try again. Your records stay safe on the server.',authRetry:'Try again',forgotTitle:'Reset your password',forgotSub:'Enter your account email. If it exists, a reset link is on its way. (Staging: fetch the token from the debug outbox.)',forgotCta:'Send reset link',forgotDone:'If that address has an account, a reset link was sent. It expires in one hour.',resetTitle:'Choose a new password',resetCta:'Set new password',resetDone:'Password updated. Sign in with your new password.',verifyTitle:'Verify your email',verifyToken:'Verification token',verifyCta:'Verify',verifyDone:'Email verified. You can sign in now.',verifyExpired:'That link is expired or already used. Request a new one below.',resendCta:'Resend verification email',resentDone:'If that address needs verification, a new link was sent.',unverifiedGo:'Please verify your email first. Request a new link below.',consultationCredits:'Consultation credits',noPlanYet:'No meal plan assigned yet.',prefSubServer:'Household details saved to your account. They shape your plan, groceries, and servings.',noPlanYet:'No meal plan assigned yet.',noPlanBody:'Explore available programs or contact your dietitian. Your plan will appear here once assigned.',viewPlans:'View programs',noGrocYet:'No grocery list yet.',ovActive:'Active',ovNone:'Not assigned',footLive:'Signed-in staging account. Your data comes from the shared database.',
     conCredits:'Consultation credits',conAvail:'available',conHeld:'reserved',conUsed:'used',conIntroOk:'Free 15-minute introduction available',conIntroUsed:'Introduction already redeemed',conBook:'Book a consultation',conKind:'Type',conPaid:'Paid consultation',conIntroFree:'Free introduction (15 min)',conDur:'Duration',conProv:'Dietitian',conFrom:'From',conTo:'To',conFind:'Find times',conSlots:'Available times',conNoSlots:'No times in this range — try other dates.',conReserve:'Reserve',conNeed:'credits',conAfter:'left after booking',conUpcoming:'Upcoming',conHistory:'History',conCancel:'Cancel',conResched:'Change time…',conPickNew:'Choose a new time for',conPickCancel:'Keep current time',conNone:'No appointments yet.',conNotes:'Messages',conLocal:'Times shown in your local time.',conBooked:'Reserved — see you then!',conCancelled:'Canceled — credits released.',conMoved:'Moved to the new time.',conNoCredits:'Not enough credits for that length.',conTopup:'Need more time? Add credits in My services.',conMin:'min',stRequested:'Requested',stConfirmed:'Confirmed',stCompleted:'Completed',stCanceled:'Canceled',stNoShow:'Missed',conPast:'Past',messages:'Messages',msgTitle:'Messages with your care team.',msgSub:'Product help is a conversation. Nutrition questions get one careful answer — deeper topics belong in a consultation.',msgNew:'New message',msgTopic:'Topic',msgBody:'Message',msgSend:'Send',msgSupport:'Product support',msgQuestion:'Nutrition question',msgOpen:'Open',msgAnswered:'Answered',msgClosed:'Closed',msgNeedsCon:'Needs consultation',msgReply:'Reply',msgBack:'All messages',msgNoThreads:'No messages yet.',msgQNote:'Questions are submit-and-wait: a dietitian answers once or routes you to a consultation. This keeps nutrition advice personal and safe — there is no open chat here.',msgQBlocked:'Replies are closed on question threads. Book a consultation to continue.',msgBookCta:'Book a consultation',msgSummary:'Visit summary',msgGoals:'Follow-up goals',msgViewSummary:'View summary',msgNoSummary:'No shared summary yet.',msgSent:'Message sent.',msgThreadOpened:'Message sent — we will reply here.'
   };
   const es={
@@ -151,21 +153,22 @@
     bookingSaved:'Solicitud de prueba guardada (no se envió)',requestRemoved:'Solicitud de prueba eliminada',useAnother:'Elegir alternativa',dayWord:'Día',unitAbbrev:'unid.',introNoCredits:'Gratis · 0 créditos',
     chooseTier:'Vista de prueba',guidedShort:'Con acompañamiento',digitalShort:'Cliente de menú digital',loading:'Cargando tu espacio',noItems:'No hay productos para este período',
     obTitle:'Bienvenida: preparemos tu plan',obSub:'Tres pasos rápidos. Podrás cambiar todo en Preferencias.',obStep1:'Tus metas',obGoals:'¿Qué quieres lograr? (elige las que quieras)',obGoalEnergy:'Energía estable',obGoalWeight:'Peso saludable',obGoalFamily:'Comidas familiares',obGoalBudget:'Ahorrar en compras',obCultural:'Tradiciones que honrar',obNext:'Continuar',obBack:'Atrás',
-    obStep2:'Tu hogar y tu cocina',obStep3:'Comidas y sensibilidades',obLikes:'Comidas que te encantan (separadas por comas)',obDislikes:'Comidas a evitar (separadas por comas)',obAllergies:'Alergias (separadas por comas)',obFinish:'Terminar',obDone:'Listo — bienvenida.',
-    svcChoose:'Elegir plan',svcMockNote:'Modo de prueba: sin cargos reales. Al elegir se crea una orden ficticia que puedes simular pagar abajo.',svcSimPay:'Simular pago',svcPaid:'Activo',svcEnroll:'Tus inscripciones',svcIntro:'Incluye presentación gratuita de 15 minutos',svcNoPlans:'Aún no hay servicios publicados.',
+    obStep2:'Tu hogar y tu cocina',obRequired:'Obligatorio',obOptional:'Opcional',obShared:'Comidas familiares compartidas',obBudget:'Presupuesto semanal ($)',obPicky:'Comidas que los niños evitan',obMealPrep:'Preferencias de preparación',obConsent:'Entiendo que esto es orientación nutricional general, no consejo médico',obNeedConsent:'Marca el aviso para terminar.',obStep3:'Comidas y sensibilidades',obLikes:'Comidas que te encantan (separadas por comas)',obDislikes:'Comidas a evitar (separadas por comas)',obAllergies:'Alergias (separadas por comas)',obFinish:'Terminar',obDone:'Listo — bienvenida.',
+    svcChoose:'Elegir plan',svcCurrent:'Plan actual',svcMockNote:'Modo de prueba: sin cargos reales. Al elegir se crea una orden ficticia que puedes simular pagar abajo.',svcSimPay:'Simular pago',svcPaid:'Activo',svcEnroll:'Tus inscripciones',svcIntro:'Incluye presentación gratuita de 15 minutos',svcNoPlans:'Aún no hay servicios publicados.',
     planCheck:'Marcar consumida',planDone:'Consumida',planSwap:'Cambiar',planSwapTitle:'Elige una alternativa aprobada',planSwapped:'Comida actualizada',planSwapBlocked:'Bloqueado: choca con tus alergias registradas',
     grocHave:'Ya lo tengo',grocPantry:'Ya en casa',grocRange:'Período de compras',grocEmpty:'Nada que comprar en este período',
-    progReflect:'Reflexión semanal',progMood:'¿Cómo estuvo tu semana?',progSave:'Guardar reflexión',progSaved:'Reflexión guardada',progPast:'Reflexiones pasadas',
+    progReflect:'Reflexión semanal',progTotal:'Registros del programa',conWeeks:'Semanas',progMood:'¿Cómo estuvo tu semana?',progSave:'Guardar reflexión',progSaved:'Reflexión guardada',progPast:'Reflexiones pasadas',
     prefIntake:'Tus comidas y sensibilidades',prefGoals:'Metas (separadas por comas)',prefSaveIntake:'Guardar perfil',
-    signIn:'Entrar',signUp:'Crear cuenta',email:'Correo',password:'Contraseña (10+ caracteres)',noAccount:'¿Nueva aquí? Crea una cuenta',haveAccount:'¿Ya tienes cuenta? Entra',verifyNotice:'Cuenta creada. Revisa tu correo para el enlace de verificación y entra. (En staging no se envía correo real.)',authFail:'No se pudo entrar. Revisa tu correo y contraseña.',regFail:'No se pudo crear la cuenta. Quizá ya existe.',signOut:'Cerrar sesión',
+    signIn:'Entrar',signUp:'Crear cuenta',email:'Correo',password:'Contraseña (10+ caracteres)',noAccount:'¿Nueva aquí? Crea una cuenta',haveAccount:'¿Ya tienes cuenta? Entra',verifyNotice:'Cuenta creada. Revisa tu correo para el enlace de verificación y entra. (En staging no se envía correo real.)',authFail:'No se pudo entrar. Revisa tu correo y contraseña.',regFail:'No se pudo crear la cuenta. Quizá ya existe.',signOut:'Cerrar sesión',sessExpired:'Tu sesión venció. Entra de nuevo.',authCheck:'Comprobando tu sesión…',authFailed:'No pudimos acceder a tu cuenta',authFailedSub:'Revisa tu conexión e inténtalo de nuevo. Tus datos siguen a salvo en el servidor.',authRetry:'Reintentar',forgotTitle:'Restablece tu contraseña',forgotSub:'Escribe el correo de tu cuenta. Si existe, un enlace va en camino. (En staging, obtén el token del buzón de depuración.)',forgotCta:'Enviar enlace',forgotDone:'Si esa dirección tiene cuenta, se envió un enlace. Vence en una hora.',resetTitle:'Elige una contraseña nueva',resetCta:'Guardar contraseña',resetDone:'Contraseña actualizada. Entra con tu contraseña nueva.',verifyTitle:'Verifica tu correo',verifyToken:'Token de verificación',verifyCta:'Verificar',verifyDone:'Correo verificado. Ya puedes entrar.',verifyExpired:'Ese enlace venció o ya fue usado. Pide uno nuevo abajo.',resendCta:'Reenviar correo de verificación',resentDone:'Si esa dirección necesita verificación, se envió un enlace nuevo.',unverifiedGo:'Primero verifica tu correo. Pide un enlace nuevo abajo.',consultationCredits:'Créditos de consulta',noPlanYet:'Aún no tienes menú asignado.',prefSubServer:'Datos del hogar guardados en tu cuenta. Definen tu plan, compras y porciones.',noPlanYet:'Aún no tienes menú asignado.',noPlanBody:'Explora los programas disponibles o contacta a tu nutricionista. Tu plan aparecerá aquí cuando sea asignado.',viewPlans:'Ver programas',noGrocYet:'Aún no hay lista de compras.',ovActive:'Activo',ovNone:'Sin asignar',footLive:'Cuenta de staging activa. Tus datos vienen de la base compartida.',
     conCredits:'Créditos de consulta',conAvail:'disponibles',conHeld:'reservados',conUsed:'usados',conIntroOk:'Presentación gratuita de 15 min disponible',conIntroUsed:'Presentación ya utilizada',conBook:'Agendar una consulta',conKind:'Tipo',conPaid:'Consulta pagada',conIntroFree:'Presentación gratuita (15 min)',conDur:'Duración',conProv:'Nutricionista',conFrom:'Desde',conTo:'Hasta',conFind:'Buscar horarios',conSlots:'Horarios disponibles',conNoSlots:'Sin horarios en este rango — prueba otras fechas.',conReserve:'Reservar',conNeed:'créditos',conAfter:'restantes tras reservar',conUpcoming:'Próximas',conHistory:'Historial',conCancel:'Cancelar',conResched:'Cambiar hora…',conPickNew:'Elige una nueva hora para',conPickCancel:'Mantener hora actual',conNone:'Aún no hay citas.',conNotes:'Mensajes',conLocal:'Horarios en tu hora local.',conBooked:'¡Reservada — nos vemos pronto!',conCancelled:'Cancelada — créditos liberados.',conMoved:'Cambiada a la nueva hora.',conNoCredits:'Créditos insuficientes para esa duración.',conTopup:'¿Necesitas más tiempo? Agrega créditos en Mis servicios.',conMin:'min',stRequested:'Solicitada',stConfirmed:'Confirmada',stCompleted:'Completada',stCanceled:'Cancelada',stNoShow:'No asistió',conPast:'Anteriores',messages:'Mensajes',msgTitle:'Mensajes con tu equipo.',msgSub:'La ayuda con el producto es una conversación. Las preguntas de nutrición reciben una respuesta cuidadosa — los temas profundos van en consulta.',msgNew:'Nuevo mensaje',msgTopic:'Tema',msgBody:'Mensaje',msgSend:'Enviar',msgSupport:'Soporte del producto',msgQuestion:'Pregunta de nutrición',msgOpen:'Abierto',msgAnswered:'Respondido',msgClosed:'Cerrado',msgNeedsCon:'Requiere consulta',msgReply:'Responder',msgBack:'Todos los mensajes',msgNoThreads:'Aún no hay mensajes.',msgQNote:'Las preguntas se envían y esperan: la nutricionista responde una vez o te deriva a consulta. Así el consejo sigue siendo personal y seguro — aquí no hay chat abierto.',msgQBlocked:'Las respuestas están cerradas en preguntas. Agenda una consulta para continuar.',msgBookCta:'Agendar consulta',msgSummary:'Resumen de visita',msgGoals:'Metas de seguimiento',msgViewSummary:'Ver resumen',msgNoSummary:'Aún no hay resumen compartido.',msgSent:'Mensaje enviado.',msgThreadOpened:'Mensaje enviado — te responderemos aquí.',
   };
   const initial = () => ({mode:'guided',route:'overview',obStep:1,day:0,cadence:'weekly',segment:0,meals:JSON.parse(JSON.stringify(defaultMeals)),done:{},pantry:['oliveoil'],checked:{},requests:[],mood:{},household:3,cookingTime:'30',complexity:'comfortable',budget:120,store:'other',sidebarOpen:false});
-  let loaded={}; try { loaded=JSON.parse(localStorage.getItem(STORE)||'{}')||{}; } catch(_){}
+  let loaded=readState(storeKey()); try { if(!window.__ncAccount&&Object.keys(loaded).length===0){loaded=Object.assign(readState(STORE),loaded);} } catch(_){}
   let state=Object.assign(initial(),loaded);
   state.meals=Array.isArray(state.meals)&&state.meals.length===7?state.meals:JSON.parse(JSON.stringify(defaultMeals));
   state.done=state.done||{};state.pantry=Array.isArray(state.pantry)?state.pantry:[];state.checked=state.checked||{};
   state.requests=Array.isArray(state.requests)?state.requests:[];state.mood=state.mood||{};
+  try{const qp=new URLSearchParams(location.search);const prod=qp.get('product');if(prod==='digital'||prod==='guided')state.productInterest=prod;const rt=qp.get('route');if((rt==='login'||rt==='register')&&!window.__ncAccount)state.route=rt;}catch(_){}
   let lang='en'; try { lang=localStorage.getItem(LANGUAGE_STORE)||((navigator.language||'en').toLowerCase().startsWith('es')?'es':'en'); } catch(_){}
   if(!['en','es'].includes(lang))lang='en';
   let modal=null, toastTimer=null;
@@ -194,7 +197,7 @@
     };
     return `<svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]||paths.leaf}</svg>`;
   };
-  const save=()=>{try{const copy={...state};delete copy.sidebarOpen;localStorage.setItem(STORE,JSON.stringify(copy));}catch(_){}};
+  const save=()=>{try{const copy={...state};delete copy.sidebarOpen;localStorage.setItem(storeKey(),JSON.stringify(copy));}catch(_){}};
   const recipeName=id=>pick(recipes[id]?.en||'',recipes[id]?.es||'');
   const mealCount=()=>Object.values(state.done).filter(Boolean).length;
   const credits=()=>state.mode==='guided'?3:0;
@@ -214,9 +217,9 @@
       <div class="side-kicker">${t('navLabel')}</div><nav class="navgroup" aria-label="${t('navLabel')}">
       ${routes.map(([key,ic])=>`<button class="nav-item ${state.route===key?'active':''}" data-route="${key}" ${state.route===key?'aria-current="page"':''}>${icon(ic)} ${t(key)}</button>`).join('')}
       </nav><div class="sidebar-lower"><div class="side-help"><div class="mini">${pick('A little encouragement','Un poco de ánimo')}</div><strong>${t('sideHelpTitle')}</strong><p>${t('sideHelpCopy')}</p><button data-route="consultations">${t('sideHelpLink')} →</button></div>
-      <div class="side-footer"><a href="/">← ${t('backWebsite')}</a><div><button data-action="reset">${t('reset')}</button></div></div></div></aside>
-      <main class="main"><header class="topbar"><div class="crumb"><button class="hamburger" data-action="toggle-sidebar" aria-label="${pick('Open menu','Abrir menú')}">${icon('menu')}</button><span>Nutri Chapina</span><span>›</span><b>${t(state.route)}</b></div><div class="top-actions"><span class="demo-pill">${t('demo')}</span>${window.__ncAccount?`<span class="demo-pill">${esc(window.__ncAccount.email)}</span><button class="demo-pill" data-action="go-logout" style="cursor:pointer;border:0">${t('signOut')}</button>`:`<button class="demo-pill" data-action="go-login" style="cursor:pointer;border:0">${t('signIn')}</button>`}<div class="lang" role="group" aria-label="${pick('Language','Idioma')}"><button data-lang="en" aria-pressed="${lang==='en'}" lang="en">EN</button><button data-lang="es" aria-pressed="${lang==='es'}" lang="es">ES</button></div><div class="avatar" aria-label="Sample profile">M</div></div></header><div class="content">`;
-  const footer=()=>`<p class="demo-ribbon"><strong>${t('demo')}</strong> · ${t('demoPrivacy')}</p></div></main>`;
+      <div class="side-footer"><a href="/">← ${t('backWebsite')}</a>${window.__ncAccount?'':`<div><button data-action="reset">${t('reset')}</button></div>`}</div></div></aside>
+      <main class="main"><header class="topbar"><div class="crumb"><button class="hamburger" data-action="toggle-sidebar" aria-label="${pick('Open menu','Abrir menú')}">${icon('menu')}</button><span>Nutri Chapina</span><span>›</span><b>${t(state.route)}</b></div><div class="top-actions">${window.__ncAccount?'':`<span class="demo-pill">${t('demo')}</span>`}${window.__ncAccount?`<span class="demo-pill">${esc(window.__ncAccount.email)}</span><button class="demo-pill" data-action="go-logout" style="cursor:pointer;border:0">${t('signOut')}</button>`:`<button class="demo-pill" data-action="go-login" style="cursor:pointer;border:0">${t('signIn')}</button>`}<div class="lang" role="group" aria-label="${pick('Language','Idioma')}"><button data-lang="en" aria-pressed="${lang==='en'}" lang="en">EN</button><button data-lang="es" aria-pressed="${lang==='es'}" lang="es">ES</button></div><div class="avatar" title="${window.__ncAccount?esc(window.__ncAccount.email):'Marisol'}">${window.__ncAccount?esc(String(window.__ncAccount.email||'M').charAt(0).toUpperCase()):'M'}</div></div></header><div class="content">`;
+  const footer=()=>window.__ncAccount?`<p class="demo-ribbon">${t('footLive')}</p></div></main>`:`<p class="demo-ribbon"><strong>${t('demo')}</strong> · ${t('demoPrivacy')}</p></div></main>`;
   const stat=(label,value,desc,ic)=>`<div class="card stat"><div><div class="label">${label}</div><strong>${value}</strong><div class="meta">${desc}</div></div><div class="stat-icon">${icon(ic)}</div></div>`;
   const overview=()=>{const day=0;return `<section class="welcome"><div class="welcome-copy"><p class="eyebrow">${pick('WELCOME TO YOUR SPACE','BIENVENIDA A TU ESPACIO')}</p><h1>${t('greeting')}</h1><p>${t('greetingCopy')}</p>${btn(t('viewMenu'),'myPlan')}</div><div class="welcome-visual"><img src="assets/hero-balanced-meal.webp" alt="${pick('A balanced bowl with chicken, rice and vegetables','Tazón con pollo, arroz y vegetales')}"><div class="image-note"><strong>${t('imageTitle')}</strong><span>${t('imageSub')}</span></div></div></section>
     <div class="stats">${stat(t('program'),state.mode==='guided'?t('guided'):t('digital'),state.mode==='guided'?t('sixMonth'):t('weekTwo'),'leaf')}${stat(t('mealsLogged'),`${mealCount()} / 21`,t('thisWeek'),'check')}${stat(t('credits'),state.mode==='guided'?String(credits()):'15 min',state.mode==='guided'?t('creditsAvailable'):t('freeIntro'),'calendar')}</div>
@@ -278,8 +281,8 @@
   };
   const modalHTML=()=>{if(!modal)return '';if(modal.type==='server-recipe')return serverRecipeModal(modal.rev);if(modal.type==='server-swap')return serverSwapModal();if(modal.type==='server-summary')return serverSummaryModal();if(modal.type==='recipe')return recipeModal();if(modal.type==='swap')return `<div class="modal-shade" id="modal-overlay"><div class="modal" role="dialog" aria-modal="true" aria-label="${t('modalSwap')}"><div class="modal-head"><h2>${t('modalSwap')}</h2><button class="close" data-action="close-modal" aria-label="${t('close')}">×</button></div><p class="sub" style="margin:12px 0 21px">${t('modalSwapCopy')}</p>${Object.entries(recipes).filter(([id,r])=>r.slot===modal.slot).map(([id,r])=>`<button class="swap-option" data-action="choose-recipe" data-id="${id}">${mealFigure(modal.slot,id)}<span><strong>${recipeName(id)}</strong><small>${r.mins} ${t('recipeMinutes')} · ${esc(pick(r.desc[0],r.desc[1]))}</small></span>${state.meals[state.day][modal.slot]===id?icon('check'):''}</button>`).join('')}</div></div>`;
     return `<div class="modal-shade" id="modal-overlay"><div class="modal" role="dialog" aria-modal="true" aria-label="${t('notConnected')}"><div class="modal-head"><h2>${modal.type==='credits'?t('buyCredits'):t('notConnected')}</h2><button class="close" data-action="close-modal" aria-label="${t('close')}">×</button></div><p class="sub" style="margin:18px 0">${modal.type==='credits'?t('buyCreditsBody'):t('notConnectedBody')}</p><button class="btn btn-light" data-action="close-modal">${t('close')}</button></div></div>`;};
-  const pages={overview,onboarding,login,register,myPlan:menu,groceries,consultations:(...a)=>window.__ncAccount?serverConsult():consultations(...a),messages:(...a)=>window.__ncAccount?serverMessages():messagesDemo(...a),services:(...a)=>window.__ncAccount?serverServices():services(...a),progress:(...a)=>window.__ncAccount?serverProgress():progress(...a),preferences:(...a)=>window.__ncAccount?serverPreferences():preferences(...a)};
-  function render(){document.documentElement.lang=lang;document.title=`${t(state.route)} · Nutri Chapina`;document.getElementById('app').innerHTML=`<div class="app">${header()}${(pages[state.route]||overview)()}${footer()}</div>${modalHTML()}`;const date=document.getElementById('session-date');if(date){const x=new Date();x.setHours(12,0,0,0);date.min=`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`;} }
+  const pages={overview:(...a)=>window.__ncAccount?serverOverview():overview(...a),onboarding,login,register,verify:verifyView,forgot:(()=>forgot()),resetpw:(()=>resetpw()),myPlan:(...a)=>window.__ncAccount?(window.__ncPlan?serverMenu():(window.__ncReady?noPlanView():loadingView())):menu(...a),groceries:(...a)=>window.__ncAccount?(window.__ncPlan?serverGroceries():(window.__ncReady?noPlanGroceries():loadingView())):groceries(...a),consultations:(...a)=>window.__ncAccount?serverConsult():consultations(...a),messages:(...a)=>window.__ncAccount?serverMessages():messagesDemo(...a),services:(...a)=>window.__ncAccount?serverServices():services(...a),progress:(...a)=>window.__ncAccount?serverProgress():progress(...a),preferences:(...a)=>window.__ncAccount?serverPreferences():preferences(...a)};
+  function render(){document.documentElement.lang=lang;if(window.__ncAuthState==='pending'){document.title='Nutri Chapina';document.getElementById('app').innerHTML=authShell('pending');return;}if(window.__ncAuthState==='failed'){document.title='Nutri Chapina';document.getElementById('app').innerHTML=authShell('failed');return;}document.title=`${t(state.route)} · Nutri Chapina`;document.getElementById('app').innerHTML=`<div class="app">${header()}${(pages[state.route]||overview)()}${footer()}</div>${modalHTML()}`;const date=document.getElementById('session-date');if(date){const x=new Date();x.setHours(12,0,0,0);date.min=`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`;} }
   function toast(s){const node=document.getElementById('toast');node.textContent=s;node.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>node.classList.remove('show'),3000);}
   function setRoute(route){if(!pages[route])return;state.route=route;state.sidebarOpen=false;modal=null;save();render();window.scrollTo({top:0,behavior:'instant'});}
   document.addEventListener('click',async e=>{const el=e.target.closest('button');if(!el)return;
@@ -292,6 +295,7 @@
     if(action==='day'||action==='go-menu-day'){state.day=Number(el.dataset.day);if(action==='go-menu-day')state.route='myPlan';save();render();return;}
     if(action==='view-server-recipe'){modal={type:'server-recipe',rev:el.dataset.id};render();return;}
     if(action==='srv-day'){window.__ncDay=Number(el.dataset.day)||1;render();return;}
+    if(action==='srv-week'){const w=Number(el.dataset.week)||1;window.__ncWeek=w;const days=srvDays();const wd=days.filter(d=>d>(w-1)*7&&d<=w*7);window.__ncDay=wd.length?wd[0]:days[0];render();return;}
     if(action==='view-recipe'){
       const id=el.dataset.id,slot=el.dataset.slot;
       if(!recipes[id]||recipes[id].slot!==slot)return;
@@ -318,20 +322,27 @@
     if(action==='credits-info'){modal={type:'credits'};render();return;}
     if(action==='close-modal'){modal=null;render();return;}
     if(action==='go-login'){state.route='login';modal=null;save();render();return;}
-    if(action==='go-logout'){try{await sj('/api/v1/auth/logout',{method:'POST'})}catch(e){}window.__ncAccount=null;window.__ncPlan=null;window.__ncIntake=null;window.__ncIntakeDraft=null;window.__ncPending=null;window.__ncGroceries=null;window.__ncCon=null;window.__ncMsg=null;window.__ncSummary=null;state.route='overview';save();render();return;}
+    if(action==='auth-retry'){modal=null;probeAccount().then(()=>refreshServerState());return;}
+    if(action==='go-logout'){try{try{clearTimeout(obSaveTimer);await pushObDraft();}catch(_){}purgeLegacyDrafts();save();try{await sj('/api/v1/auth/logout',{method:'POST'})}catch(e){}window.__ncAccount=null;window.__ncPlan=null;window.__ncIntake=null;window.__ncIntakeDraft=null;window.__ncPending=null;window.__ncGroceries=null;ncClearAll();const keep=readState(storeKey());state=Object.assign(initial(),keep);state.route='overview';state.obStep=1;window.__ncIntakeDraft=null;save();render();return;}catch(e){try{render()}catch(_){}return;}}
     if(action==='go-register'){state.route='register';modal=null;save();render();return;}
-    if(action==='ob-goal'){const d=obDraft();const v=el.dataset.val;const ci=document.getElementById('ob-cultural');if(ci)d.cultural=ci.value;const ix=d.goals.indexOf(v);if(ix>=0)d.goals.splice(ix,1);else d.goals.push(v);render();return;}
+    if(action==='go-verify'){state.route='verify';modal=null;save();render();return;}
+    if(action==='go-forgot'){state.route='forgot';modal=null;save();render();return;}
+    if(action==='ob-goal'){const d=obDraft();const v=el.dataset.val;const ci=document.getElementById('ob-cultural');if(ci)d.cultural=ci.value;const ix=d.goals.indexOf(v);if(ix>=0)d.goals.splice(ix,1);else d.goals.push(v);persistObDraft();render();return;}
     if(action==='ob-next'){const st=Number(el.dataset.step)||1;const d=obDraft();
       if(st===1){const ci=document.getElementById('ob-cultural');d.cultural=ci?ci.value:'';}
-      if(st===2){const gv=id=>{const n=document.getElementById(id);return n?n.value:''};d.household=gv('ob-household');d.time=gv('ob-time');d.skill=gv('ob-skill');d.store=gv('ob-store');d.cadence=gv('ob-cadence');}
-      state.obStep=Math.min(3,st+1);save();render();return;}
-    if(action==='ob-back'){state.obStep=Math.max(1,(state.obStep||2)-1);save();render();return;}
+      if(st===2){const gv=id=>{const n=document.getElementById(id);return n?n.value:''};d.household=gv('ob-household');d.time=gv('ob-time');d.skill=gv('ob-skill');d.store=gv('ob-store');d.cadence=gv('ob-cadence');d.budget=gv('ob-budget');d.sharedMeals=gv('ob-shared');}
+      try{
+      if(st===1){const r1=await sj('/api/v1/me/intake',{method:'PUT',body:JSON.stringify({goals:d.goals,cultural_prefs:d.cultural})});if(!r1.ok)throw 0;}
+      if(st===2){const hhBody={household_size:Math.max(1,Math.min(20,Number(d.household)||3)),shared_dinner:true,cooking_minutes:[15,30,45,60].includes(Number(d.time))?Number(d.time):30,skill:['beginner','comfortable','advanced'].includes(d.skill)?d.skill:'comfortable',budget_minor:d.budget===''?(window.__ncPlan&&window.__ncPlan.household?window.__ncPlan.household.budget_minor:null):Math.max(0,Math.min(500000,Math.round(Number(d.budget)*100))),store:String(d.store||'other').slice(0,64),delivery_cadence:['weekly','three','daily'].includes(d.cadence)?d.cadence:'weekly'};const r2=await sj('/api/v1/me/household',{method:'PUT',body:JSON.stringify(hhBody)});const r3=await sj('/api/v1/me/intake',{method:'PUT',body:JSON.stringify({shared_meals:d.sharedMeals})});if(!r2.ok||!r3.ok)throw 0;}
+      }catch(e){toast(pick('Could not save. Try again.','No se pudo guardar. Inténtalo de nuevo.'));return;}
+      state.obStep=Math.min(3,st+1);persistObDraft();save();render();return;}
+    if(action==='ob-back'){try{clearTimeout(obSaveTimer);await pushObDraft();}catch(_){}state.obStep=Math.max(1,(state.obStep||2)-1);save();render();return;}
     if(action==='ob-finish'){const d=obDraft();const gv=id=>{const n=document.getElementById(id);return n?n.value:''};
-      d.likes=gv('ob-likes');d.dislikes=gv('ob-dislikes');d.allergies=gv('ob-allergies');
+      d.likes=gv('ob-likes');d.dislikes=gv('ob-dislikes');d.allergies=gv('ob-allergies');d.picky=gv('ob-picky');d.mealPrep=gv('ob-mealprep');{const cb=document.getElementById('ob-consent');d.consent=!!(cb&&cb.checked);}if(!d.consent){toast(t('obNeedConsent'));return;}
       const csv=v=>String(v||'').split(',').map(s=>s.trim()).filter(Boolean);
       try{
-        const hh=await sj('/api/v1/me/household',{method:'PUT',body:JSON.stringify({household_size:Math.max(1,Math.min(20,Number(d.household)||3)),shared_dinner:true,cooking_minutes:Math.max(0,Math.min(240,Number(d.time)||30)),skill:['beginner','comfortable','advanced'].includes(d.skill)?d.skill:'comfortable',budget_minor:Math.max(0,Math.min(500000,Math.round((Number(state.budget)||120)*100))),store:String(d.store||'other').slice(0,64),delivery_cadence:['weekly','three','daily'].includes(d.cadence)?d.cadence:'weekly'})});
-        const it=await sj('/api/v1/me/intake',{method:'PUT',body:JSON.stringify({goals:d.goals,cultural_prefs:d.cultural,food_likes:csv(d.likes),food_dislikes:csv(d.dislikes),allergies:csv(d.allergies),household_notes:''})});
+        const hh=await sj('/api/v1/me/household',{method:'PUT',body:JSON.stringify({household_size:Math.max(1,Math.min(20,Number(d.household)||3)),shared_dinner:true,cooking_minutes:Math.max(0,Math.min(240,Number(d.time)||30)),skill:['beginner','comfortable','advanced'].includes(d.skill)?d.skill:'comfortable',budget_minor:d.budget===''?(window.__ncPlan&&window.__ncPlan.household?window.__ncPlan.household.budget_minor:null):Math.max(0,Math.min(500000,Math.round(Number(d.budget)*100))),store:String(d.store||'other').slice(0,64),delivery_cadence:['weekly','three','daily'].includes(d.cadence)?d.cadence:'weekly'})});
+        const it=await sj('/api/v1/me/intake',{method:'PUT',body:JSON.stringify({goals:d.goals,cultural_prefs:d.cultural,food_likes:csv(d.likes),food_dislikes:csv(d.dislikes),allergies:csv(d.allergies),household_notes:'',shared_meals:d.sharedMeals,picky_eaters:d.picky,meal_prep:d.mealPrep,consent_version:'v1-staging',completed:true})});
         if(hh.ok&&it.ok){window.__ncIntakeDraft=null;state.route='overview';state.obStep=1;await reloadPlan();const r2=await sj('/api/v1/me/intake');window.__ncIntake=(r2.j&&r2.j.data)||null;render();toast(t('obDone'));}
         else toast(pick('Could not save. Try again.','No se pudo guardar. Inténtalo de nuevo.'));
       }catch(e){toast(pick('Request failed.','La solicitud falló.'))}
@@ -341,16 +352,10 @@
     if(action==='srv-check'){try{const pid=window.__ncPlan.plan.id,day=Number(el.dataset.day),slot=el.dataset.slot;const done=srvDone(pid,day,slot);const r=done?await sj('/api/v1/me/completions',{method:'DELETE',body:JSON.stringify({plan_id:pid,day,slot})}):await sj('/api/v1/me/completions',{method:'POST',body:JSON.stringify({plan_id:pid,day,slot})});if(r.ok)await reloadPlan();else toast((r.j&&r.j.error&&r.j.error.message)||'Error')}catch(e){toast('Error')}return;}
     if(action==='srv-swap'){modal={type:'server-swap',day:Number(el.dataset.day),slot:el.dataset.slot};render();return;}
     if(action==='srv-swap-pick'){try{const r=await sj('/api/v1/me/plans/'+window.__ncPlan.plan.id+'/meals/swap',{method:'POST',body:JSON.stringify({day:modal.day,slot:modal.slot,recipe_revision_id:el.dataset.id})});if(r.ok&&r.j){modal=null;await reloadPlan();toast(t('planSwapped'))}else{const det=r.j&&r.j.data&&r.j.data.blocked_allergens;toast(det&&det.length?t('planSwapBlocked'):((r.j&&r.j.error&&r.j.error.message)||'Error'))}}catch(e){toast('Error')}return;}
-    if(action==='srv-segment'){state.segment=Number(el.dataset.val);window.__ncGroceries=null;save();render();return;}
-    if(action==='srv-cadence'){state.cadence=el.dataset.val;state.segment=0;window.__ncGroceries=null;save();render();return;}
-    if(action==='srv-pantry'){try{
-      const cur=await sj('/api/v1/me/pantry');const have={};if(cur.ok&&Array.isArray(cur.j.data))cur.j.data.forEach(p=>{have[p.ingredient_id]={ingredient_id:p.ingredient_id,quantity:Number(p.quantity),unit:p.unit}});
-      const id=el.dataset.id;
-      if(have[id])delete have[id];
-      else{const row=((window.__ncGroceries&&window.__ncGroceries.data&&window.__ncGroceries.data.items)||[]).find(x=>x.ingredient_id===id);if(row)have[id]={ingredient_id:id,quantity:row.quantity,unit:row.unit};}
-      const r=await sj('/api/v1/me/pantry',{method:'PUT',body:JSON.stringify({items:Object.values(have)})});
-      if(r.ok){window.__ncGroceries=null;await reloadPlan();toast(t('saved'))}else toast((r.j&&r.j.error&&r.j.error.message)||'Error');
-    }catch(e){toast('Error')}return;}
+    if(action==='srv-segment'){state.segment=Number(el.dataset.val);window.__ncGroceries=null;if(!window.__ncAccount)save();render();return;}
+    if(action==='srv-groceries-retry'){window.__ncGroceries=null;render();return;}
+    if(action==='srv-cadence'){state.cadence=el.dataset.val;state.segment=0;window.__ncGroceries=null;if(!window.__ncAccount)save();render();return;}
+    if(action==='srv-pantry'){toggleServerPantry(el.dataset.id);return;}
     if(action==='srv-copy'){const G=window.__ncGroceries&&window.__ncGroceries.data;if(!G)return;const lines=[`Nutri Chapina · ${G.from_day}-${G.to_day}`,...(G.items||[]).filter(x=>Number(x.quantity)>0).map(x=>`${x.name} — ${x.quantity} ${x.unit}`)];const value=lines.join('\n');try{await navigator.clipboard.writeText(value);}catch(_){const a=document.createElement('textarea');a.value=value;document.body.append(a);a.select();document.execCommand('copy');a.remove();}toast(t('copySuccess'));return;}
     if(action==='srv-refl'){try{const m=document.getElementById('srv-mood');const b=document.getElementById('srv-refl');const r=await sj('/api/v1/me/reflections',{method:'POST',body:JSON.stringify({week_start:mondayOfWeek(new Date()),mood:m?m.value:'good',body:b?b.value:''})});if(r.ok){await reloadPlan();toast(t('progSaved'))}else toast((r.j&&r.j.error&&r.j.error.message)||'Error')}catch(e){toast('Error')}return;}
     if(action==='msg-open'){msgOpen(el.dataset.id);return;}
@@ -375,9 +380,15 @@
   });
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal){modal=null;render();}});
   document.addEventListener('click',e=>{if(e.target.id==='modal-overlay'){modal=null;render();}});
-  document.addEventListener('change',e=>{if(e.target.id==='session-type'){document.getElementById('duration-wrap').hidden=e.target.value!=='paid';}if(e.target.matches('input[data-action="checked-grocery"]')){state.checked[e.target.dataset.id]=e.target.checked;save();}});
-  document.addEventListener('submit',e=>{if(e.target.id==='login-form'){e.preventDefault();const d=new FormData(e.target);sj('/api/v1/auth/login',{method:'POST',body:JSON.stringify({email:String(d.get('email')||'').trim(),password:String(d.get('password')||'')})}).then(async r=>{if(r.ok){state.route='overview';await probeAccount().then(()=>refreshServerState());toast(t('saved'));}else toast((r.j&&r.j.error&&r.j.error.message)||t('authFail'))});return;}
+  document.addEventListener('change',e=>{if(e.target.id==='session-type'){document.getElementById('duration-wrap').hidden=e.target.value!=='paid';}if(e.target.matches('input[data-action="checked-grocery"]')){state.checked[e.target.dataset.id]=e.target.checked;save();}if(e.target.matches('input[data-action="srv-pantry"]')){toggleServerPantry(e.target.dataset.id);}});
+  document.addEventListener('input',e=>{try{const t=e.target;if(t&&t.id&&(OB_FIELDS[t.id]!==undefined||t.id==='ob-consent'))syncObInputs();}catch(_){}});
+  document.addEventListener('change',e=>{try{const t=e.target;if(t&&t.id&&(OB_FIELDS[t.id]!==undefined||t.id==='ob-consent'))syncObInputs();}catch(_){}});
+  document.addEventListener('submit',e=>{if(e.target.id==='login-form'){e.preventDefault();const d=new FormData(e.target);sj('/api/v1/auth/login',{method:'POST',body:JSON.stringify({email:String(d.get('email')||'').trim(),password:String(d.get('password')||'')})}).then(async r=>{if(r.ok){save();ncClearAll();state.route='overview';await probeAccount().then(()=>{loadAccountState();return refreshServerState();});toast(t('saved'));}else if(r.j&&r.j.error&&r.j.error.code==='unverified'){state.route='verify';render();toast(t('unverifiedGo'));}else toast((r.j&&r.j.error&&r.j.error.message)||t('authFail'))});return;}
   if(e.target.id==='register-form'){e.preventDefault();const d=new FormData(e.target);sj('/api/v1/auth/register',{method:'POST',body:JSON.stringify({email:String(d.get('email')||'').trim(),password:String(d.get('password')||''),locale:lang})}).then(r=>{if(r.ok){state.route='login';render();toast(t('verifyNotice'));}else toast((r.j&&r.j.error&&r.j.error.message)||t('regFail'))});return;}
+  if(e.target.id==='verify-form'){e.preventDefault();const d=new FormData(e.target);sj('/api/v1/auth/verify-email',{method:'POST',body:JSON.stringify({token:String(d.get('token')||'').trim()})}).then(r=>{if(r.ok){state.route='login';render();toast(t('verifyDone'));}else toast((r.j&&r.j.error&&r.j.error.message)||t('verifyExpired'))});return;}
+  if(e.target.id==='resend-form'){e.preventDefault();const d=new FormData(e.target);sj('/api/v1/auth/resend-verification',{method:'POST',body:JSON.stringify({email:String(d.get('email')||'').trim()})}).then(r=>{if(r.ok)toast(t('resentDone'));else toast((r.j&&r.j.error&&r.j.error.message)||'Error')});return;}
+  if(e.target.id==='forgot-form'){e.preventDefault();const d=new FormData(e.target);sj('/api/v1/auth/request-reset',{method:'POST',body:JSON.stringify({email:String(d.get('email')||'').trim()})}).then(r=>{if(r.ok)toast(t('forgotDone'));else toast((r.j&&r.j.error&&r.j.error.message)||'Error')});return;}
+  if(e.target.id==='reset-form'){e.preventDefault();const d=new FormData(e.target);sj('/api/v1/auth/reset-password',{method:'POST',body:JSON.stringify({token:String(d.get('token')||'').trim(),password:String(d.get('password')||'')})}).then(r=>{if(r.ok){state.route='login';render();toast(t('resetDone'));}else toast((r.j&&r.j.error&&r.j.error.message)||t('verifyExpired'))});return;}
   if(e.target.id==='request-form'){
     e.preventDefault();const form=e.target;const type=form.querySelector('#session-type').value;const duration=type==='intro'?15:Number(form.querySelector('#session-duration').value);const date=form.querySelector('#session-date').value;const windowName=form.querySelector('#session-window').value;
     if(!date){toast(t('missingDate'));return;}const choice=new Date(`${date}T12:00:00`);if(choice<new Date(new Date().toDateString())){toast(t('pastDate'));return;}
@@ -385,10 +396,10 @@
     if(type==='intro'&&state.requests.some(r=>r.type==='intro')){toast(t('freeUsed'));return;}
     state.requests.push({type,duration,date,window:windowName});save();render();toast(t('bookingSaved'));return;
   }
-  if(e.target.id==='srv-house-form'){e.preventDefault();const d=new FormData(e.target);const body={household_size:Math.max(1,Math.min(20,Number(d.get('household'))||3)),shared_dinner:true,cooking_minutes:[15,30,45,60].includes(Number(d.get('time')))?Number(d.get('time')):30,skill:String(d.get('skill')),budget_minor:Math.max(0,Math.min(500000,Math.round((Number(state.budget)||120)*100))),store:String(d.get('store')),delivery_cadence:String(d.get('cadence'))};sj('/api/v1/me/household',{method:'PUT',body:JSON.stringify(body)}).then(async r=>{if(r.ok){await reloadPlan();toast(t('saved'));}else toast((r.j&&r.j.error&&r.j.error.message)||'Error')});return;}
+  if(e.target.id==='srv-house-form'){e.preventDefault();const d=new FormData(e.target);const body={household_size:Math.max(1,Math.min(20,Number(d.get('household'))||3)),shared_dinner:true,cooking_minutes:[15,30,45,60].includes(Number(d.get('time')))?Number(d.get('time')):30,skill:String(d.get('skill')),budget_minor:((window.__ncPlan&&window.__ncPlan.household&&window.__ncPlan.household.budget_minor)!=null?window.__ncPlan.household.budget_minor:null),store:String(d.get('store')),delivery_cadence:String(d.get('cadence'))};sj('/api/v1/me/household',{method:'PUT',body:JSON.stringify(body)}).then(async r=>{if(r.ok){await reloadPlan();toast(t('saved'));}else toast((r.j&&r.j.error&&r.j.error.message)||'Error')});return;}
   if(e.target.id==='srv-intake-form'){e.preventDefault();const d=new FormData(e.target);const csv=v=>String(v||'').split(',').map(s=>s.trim()).filter(Boolean);const g=(window.__ncIntake||{}).goals||[];sj('/api/v1/me/intake',{method:'PUT',body:JSON.stringify({goals:g,food_likes:csv(d.get('likes')),food_dislikes:csv(d.get('dislikes')),allergies:csv(d.get('allergies')),cultural_prefs:String(d.get('cultural')||''),household_notes:((window.__ncIntake||{}).household_notes||'')})}).then(async r=>{if(r.ok){const r2=await sj('/api/v1/me/intake');window.__ncIntake=(r2.j&&r2.j.data)||null;render();toast(t('saved'));}else toast((r.j&&r.j.error&&r.j.error.message)||'Error')});return;}
-  if(e.target.id==='msg-new-form'){e.preventDefault();const d=new FormData(e.target);const kind=String(d.get('kind')||'support');msgState().newKind=kind;sj('/api/v1/me/messages/threads',{method:'POST',body:JSON.stringify({kind:kind,topic:String(d.get('topic')||'').slice(0,120),body:String(d.get('body')||'').slice(0,2000)})}).then(async r=>{if(r.ok){toast(t('msgThreadOpened'));await msgRefresh();const M=msgState();if(r.j&&r.j.data&&r.j.data.id)await msgOpen(r.j.data.id);}else toast((r.j&&r.j.error&&r.j.error.message)||'Error')});return;}
-  if(e.target.id==='msg-reply-form'){e.preventDefault();const d=new FormData(e.target);const M=msgState();if(!M.open)return;sj('/api/v1/me/messages/threads/'+encodeURIComponent(M.open.id)+'/messages',{method:'POST',body:JSON.stringify({body:String(d.get('body')||'').slice(0,2000)})}).then(async r=>{if(r.ok){toast(t('msgSent'));await msgOpen(M.open.id);}else toast((r.j&&r.j.error&&r.j.error.message)||'Error')});return;}
+  if(e.target.id==='msg-new-form'){e.preventDefault();if(e.target.dataset.busy)return;e.target.dataset.busy='1';const d=new FormData(e.target);const kind=String(d.get('kind')||'support');msgState().newKind=kind;sj('/api/v1/me/messages/threads',{method:'POST',body:JSON.stringify({kind:kind,topic:String(d.get('topic')||'').slice(0,120),body:String(d.get('body')||'').slice(0,2000)})}).then(async r=>{try{delete e.target.dataset.busy}catch(_){}if(r.ok){toast(t('msgThreadOpened'));await msgRefresh();const M=msgState();if(r.j&&r.j.data&&r.j.data.id)await msgOpen(r.j.data.id);}else toast((r.j&&r.j.error&&r.j.error.message)||'Error')});return;}
+  if(e.target.id==='msg-reply-form'){e.preventDefault();if(e.target.dataset.busy)return;e.target.dataset.busy='1';const d=new FormData(e.target);const M=msgState();if(!M.open)return;sj('/api/v1/me/messages/threads/'+encodeURIComponent(M.open.id)+'/messages',{method:'POST',body:JSON.stringify({body:String(d.get('body')||'').slice(0,2000)})}).then(async r=>{try{delete e.target.dataset.busy}catch(_){}if(r.ok){toast(t('msgSent'));await msgOpen(M.open.id);}else toast((r.j&&r.j.error&&r.j.error.message)||'Error')});return;}
   if(e.target.id==='preferences-form'){e.preventDefault();const d=new FormData(e.target);state.cookingTime=String(d.get('time'));state.complexity=String(d.get('skill'));state.household=Math.max(1,Math.min(12,Number(d.get('household'))||1));state.budget=Math.max(1,Math.min(5000,Number(d.get('budget'))||120));state.store=String(d.get('store'));state.cadence=String(d.get('cadence'));state.segment=0;state.checked={};save();render();toast(t('saved'));return;}
   });
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal){modal=null;render();}});
@@ -397,7 +408,7 @@
   // No API -> pure demo, unchanged. Server data never mixes with demo state.
   // M4 customer journey (staging only; demo mode untouched). Server data is
   // fetched on demand into window.__nc* caches; demo localStorage never mixes.
-  window.__ncIntake=null;window.__ncProgress={completions:[],reflections:[]};window.__ncAvailable=[];window.__ncPackages=[];window.__ncOrders=[];window.__ncEnts=[];window.__ncIntakeDraft=null;window.__ncPending=null;window.__ncPantry=[];window.__ncGroceries=null;window.__ncCon=null;window.__ncMsg=null;window.__ncSummary=null;
+  function ncClearAll(){window.__ncPlan=null;window.__ncGroceries=null;window.__ncCon=null;window.__ncMsg=null;window.__ncSummary=null;window.__ncEnts=[];window.__ncProgress={completions:[],reflections:[]};window.__ncAvailable=[];window.__ncPackages=[];window.__ncOrders=[];window.__ncPantry=[];window.__ncIntake=null;window.__ncIntakeDraft=null;window.__ncPending=null;window.__ncDay=1;window.__ncWeek=1;window.__ncReady=false;}ncClearAll();
   async function sj(path,opts){
     try{
       const r=await fetch(path,Object.assign({credentials:'same-origin',headers:{'Content-Type':'application/json'}},opts||{}));
@@ -407,13 +418,14 @@
   }
   async function refreshServerState(){
     if(!window.__ncAccount)return;
+    try{loadAccountState();}catch(_){}
     try{
       const me=await sj('/api/v1/me');
-      if(me.ok&&me.j&&me.j.data)window.__ncEnts=me.j.data.entitlements||[];
+      if(me.ok&&me.j&&me.j.data){window.__ncEnts=me.j.data.entitlements||[];window.__ncHousehold=me.j.data.household||window.__ncHousehold||null;}
       const iq=await sj('/api/v1/me/intake');
       window.__ncIntake=(iq.ok&&iq.j&&iq.j.data)||null;
       const pq=await sj('/api/v1/me/progress');
-      if(pq.ok&&pq.j&&pq.j.data)window.__ncProgress={completions:pq.j.data.completions||[],reflections:pq.j.data.reflections||[]};
+      if(pq.ok&&pq.j&&pq.j.data)window.__ncProgress={completions:pq.j.data.completions||[],reflections:pq.j.data.reflections||[],active_plan_id:pq.j.data.active_plan_id||null};
       const aq=await sj('/api/v1/me/recipes');
       if(aq.ok&&Array.isArray(aq.j.data))window.__ncAvailable=aq.j.data;
       const pack=await sj('/api/v1/public/packages');
@@ -422,9 +434,19 @@
       if(oo.ok&&Array.isArray(oo.j.data))window.__ncOrders=oo.j.data;
       const py=await sj('/api/v1/me/pantry');
       if(py.ok&&Array.isArray(py.j.data))window.__ncPantry=py.j.data;
-      if(!window.__ncIntake&&!window.__ncIntakeDraft){state.route='onboarding';state.obStep=1;}
-      render();
+      if(window.__ncIntake&&window.__ncIntake.completed_at){window.__ncIntakeDraft=null;}else{state.route='onboarding';if([1,2,3].indexOf(state.obStep)<0)state.obStep=resumeObStep();}
+      window.__ncReady=true;render();conRefresh();msgRefresh();
     }catch(e){}
+  }
+  async function toggleServerPantry(id){
+    if(!id)return;
+    try{
+      const cur=await sj('/api/v1/me/pantry');const have={};if(cur.ok&&Array.isArray(cur.j.data))cur.j.data.forEach(p=>{have[p.ingredient_id]={ingredient_id:p.ingredient_id,quantity:Number(p.quantity),unit:p.unit}});
+      if(have[id])delete have[id];
+      else{const row=((window.__ncGroceries&&window.__ncGroceries.data&&window.__ncGroceries.data.items)||[]).find(x=>x.ingredient_id===id);if(row)have[id]={ingredient_id:id,quantity:row.quantity,unit:row.unit};}
+      const r=await sj('/api/v1/me/pantry',{method:'PUT',body:JSON.stringify({items:Object.values(have)})});
+      if(r.ok){window.__ncGroceries=null;await reloadPlan();toast(t('saved'))}else{render();toast((r.j&&r.j.error&&r.j.error.message)||'Error');}
+    }catch(e){render();toast('Error')}
   }
   async function reloadPlan(){
     try{
@@ -436,11 +458,11 @@
           const recs=(window.__ncPlan&&window.__ncPlan.recipes)||{};
           await Promise.all(ids.filter(id=>!recs[id]).map(async id=>{try{const rr=await sj('/api/v1/me/recipes/'+id);if(rr.ok&&rr.j&&rr.j.data)recs[id]=rr.j.data}catch(e){}}));
           const me=await sj('/api/v1/me');
-          window.__ncPlan={plan:det.j.data.plan,meals:det.j.data.meals,recipes:recs,household:(me.j&&me.j.data&&me.j.data.household)||{household_size:1}};
+          window.__ncGroceries=null;window.__ncDay=1;window.__ncPlan={plan:det.j.data.plan,meals:det.j.data.meals,recipes:recs,household:(me.j&&me.j.data&&me.j.data.household)||{household_size:1}};
         }
       }
       const pq=await sj('/api/v1/me/progress');
-      if(pq.ok&&pq.j&&pq.j.data)window.__ncProgress={completions:pq.j.data.completions||[],reflections:pq.j.data.reflections||[]};
+      if(pq.ok&&pq.j&&pq.j.data)window.__ncProgress={completions:pq.j.data.completions||[],reflections:pq.j.data.reflections||[],active_plan_id:pq.j.data.active_plan_id||null};
       const me2=await sj('/api/v1/me');
       if(me2.ok&&me2.j&&me2.j.data)window.__ncEnts=me2.j.data.entitlements||[];
       const oo=await sj('/api/v1/billing/orders');
@@ -455,10 +477,44 @@
   }
   function mondayOfWeek(d){const x=new Date(d);x.setHours(12,0,0,0);const dow=(x.getDay()+6)%7;x.setDate(x.getDate()-dow);return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`}
   function money(minor,cur){const n=(Number(minor)||0)/100;return (cur==='USD'?'$':'')+n.toLocaleString(lang==='es'?'es-US':'en-US',{maximumFractionDigits:n%1?2:0})}
+  function resumeObStep(){try{const it=window.__ncIntake||{};const s1=((it.goals||[]).length>0)||!!it.cultural_prefs;const s2=!!it.shared_meals;return s1?(s2?3:2):1;}catch(_){return 1}}
+  // Onboarding drafts are sensitive health information (goals, allergies,
+  // restrictions, household details). They are NEVER written to localStorage:
+  // authenticated drafts persist through the intake endpoint (merged
+  // server-side without completing), guests keep memory-only drafts.
+  let obSaveTimer=null;
+  function draftPayload(d){
+    const csv=v=>String(v==null?'':v).split(',').map(s=>s.trim()).filter(Boolean);
+    const num=(v,fb)=>{const n=Number(v);return Number.isFinite(n)?n:fb;};
+    return {
+      intake:{goals:Array.isArray(d.goals)?d.goals:[],cultural_prefs:String(d.cultural||'').slice(0,500),food_likes:csv(d.likes).slice(0,40),food_dislikes:csv(d.dislikes).slice(0,40),allergies:csv(d.allergies).slice(0,20),shared_meals:String(d.sharedMeals||'').slice(0,500),picky_eaters:String(d.picky||'').slice(0,500),meal_prep:String(d.mealPrep||'').slice(0,500)},
+      household:{household_size:Math.max(1,Math.min(20,num(d.household,3))),shared_dinner:true,cooking_minutes:[15,30,45,60].includes(Number(d.time))?Number(d.time):30,skill:['beginner','comfortable','advanced'].includes(d.skill)?d.skill:'comfortable',store:String(d.store||'other').slice(0,64),delivery_cadence:['weekly','three','daily'].includes(d.cadence)?d.cadence:'weekly',budget_minor:String(d.budget||'')===''?(window.__ncPlan&&window.__ncPlan.household&&window.__ncPlan.household.budget_minor!=null?window.__ncPlan.household.budget_minor:null):Math.max(0,Math.min(500000,Math.round(Number(d.budget)*100)))}
+    };
+  }
+  async function pushObDraft(draft){
+    if(!window.__ncAccount||!window.__ncIntakeDraft)return;
+    try{
+      const p=draftPayload(draft||obDraft());
+      const r1=await sj('/api/v1/me/intake',{method:'PUT',body:JSON.stringify(p.intake)});
+      const r2=await sj('/api/v1/me/household',{method:'PUT',body:JSON.stringify(p.household)});
+      if(r1.ok){try{const q=await sj('/api/v1/me/intake');if(q.ok&&q.j)window.__ncIntake=q.j.data||window.__ncIntake;}catch(_){}}
+      if(r2.ok){try{const m=await sj('/api/v1/me');if(m.ok&&m.j)window.__ncHousehold=m.j.data.household||window.__ncHousehold;}catch(_){}}
+      void r1;void r2;
+    }catch(_){}
+  }
+  function persistObDraft(){try{if(!window.__ncAccount||!window.__ncIntakeDraft)return;clearTimeout(obSaveTimer);obSaveTimer=setTimeout(()=>{pushObDraft();},1200);}catch(_){}}
+  // One-time migration: remove drafts stored by older builds from every
+  // local key (per-account and guest). Draft values live server-side now.
+  function purgeLegacyDrafts(){try{const kill=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.indexOf(STORE)===0)kill.push(k);}kill.forEach(k=>{try{const o=JSON.parse(localStorage.getItem(k)||'{}');if(o&&o.obDraftVals!==undefined){delete o.obDraftVals;localStorage.setItem(k,JSON.stringify(o));}}catch(_){}});}catch(_){}}
+  function loadAccountState(){try{const s=readState(storeKey());purgeLegacyDrafts();if([1,2,3].indexOf(s.obStep)>=0)state.obStep=s.obStep;if(s.productInterest==='digital'||s.productInterest==='guided')state.productInterest=s.productInterest;const LOGGED_OUT=['login','register','verify','forgot','reset'];const CONTENT=['overview','myPlan','groceries','consultations','messages','services','progress','preferences'];if(LOGGED_OUT.indexOf(state.route)>=0)state.route=CONTENT.indexOf(s.route)>=0?s.route:'overview';}catch(_){}}
+  const OB_FIELDS={'ob-cultural':'cultural','ob-household':'household','ob-time':'time','ob-skill':'skill','ob-store':'store','ob-cadence':'cadence','ob-budget':'budget','ob-shared':'sharedMeals','ob-likes':'likes','ob-dislikes':'dislikes','ob-allergies':'allergies','ob-picky':'picky','ob-mealprep':'mealPrep'};
+  function syncObInputs(){try{if(state.route!=='onboarding')return;const d=obDraft();let touched=false;for(const id in OB_FIELDS){const el=document.getElementById(id);if(!el)continue;const v=el.type==='checkbox'?!!el.checked:el.value;if(d[OB_FIELDS[id]]!==v){d[OB_FIELDS[id]]=v;touched=true;}}const cb=document.getElementById('ob-consent');if(cb&&d.consent!==!!cb.checked){d.consent=!!cb.checked;touched=true;}if(touched)persistObDraft();}catch(_){}}
   function obDraft(){
     if(!window.__ncIntakeDraft){
-      const h=(window.__ncPlan&&window.__ncPlan.household)||{};
-      window.__ncIntakeDraft={goals:[],cultural:'',likes:'',dislikes:'',allergies:'',household:String(h.household_size||state.household||3),time:String(h.cooking_minutes||30),skill:h.skill||'comfortable',store:h.store||'other',cadence:h.delivery_cadence||'weekly'};
+      const h=window.__ncHousehold||(window.__ncPlan&&window.__ncPlan.household)||{};
+      const it=window.__ncIntake||{};
+      const arr=v=>Array.isArray(v)?v.join(', '):'';
+      window.__ncIntakeDraft={goals:it.goals||[],cultural:it.cultural_prefs||'',likes:arr(it.food_likes),dislikes:arr(it.food_dislikes),allergies:arr(it.allergies),sharedMeals:it.shared_meals||'',picky:it.picky_eaters||'',mealPrep:it.meal_prep||'',consent:!!it.consent_version,household:String(h.household_size||''),time:String(h.cooking_minutes||''),skill:h.skill||'',store:h.store||'',cadence:h.delivery_cadence||'',budget:h.budget_minor!=null?String(Math.round(h.budget_minor/100)):''};
     }
     return window.__ncIntakeDraft;
   }
@@ -467,14 +523,39 @@
     <section class="card card-pad" style="max-width:520px"><form id="login-form"><div class="field"><label>Email</label><input name="email" type="email" required autocomplete="username"></div>
     <div class="field"><label>${t('password')}</label><input name="password" type="password" required autocomplete="current-password"></div>
     <button class="btn" type="submit">${t('signIn')}</button></form>
-    <p style="margin-top:14px"><button class="inline-link" data-action="go-register">${t('noAccount')} →</button></p></section>`;
+    <p style="margin-top:14px"><button class="inline-link" data-action="go-register">${t('noAccount')} →</button></p><p style="margin-top:8px"><button class="inline-link" data-action="go-forgot">${t('forgotCta')}</button> · <button class="inline-link" data-action="go-verify">${t('verifyCta')}</button></p></section>`;
   }
   function register(){
+    const interest=state.productInterest==='digital'?pick('You selected the 28-day digital plan. After creating your account, choose it in My services — prices are set by the server, never by this link.','Elegiste el plan digital de 28 días. Después de crear tu cuenta, elígelo en Mis servicios — los precios los define el servidor, nunca este enlace.'):state.productInterest==='guided'?pick('You selected guided support. After creating your account, choose it in My services — prices are set by the server, never by this link.','Elegiste el acompañamiento guiado. Después de crear tu cuenta, elígelo en Mis servicios — los precios los define el servidor, nunca este enlace.'):'';
     return `<div class="page-head"><div><p class="eyebrow">Nutri Chapina</p><h1>${t('signUp')}</h1></div></div>
+    ${interest?`<div class="notice mb">${icon('check')}<div>${interest}</div></div>`:''}
     <section class="card card-pad" style="max-width:520px"><form id="register-form"><div class="field"><label>Email</label><input name="email" type="email" required autocomplete="username"></div>
     <div class="field"><label>${t('password')}</label><input name="password" type="password" required minlength="10" maxlength="128" autocomplete="new-password"></div>
     <button class="btn" type="submit">${t('signUp')}</button></form>
     <p style="margin-top:14px"><button class="inline-link" data-action="go-login">${t('haveAccount')} →</button></p></section>`;
+  }
+  function verifyView(){
+    const qp=(()=>{try{return new URLSearchParams(location.search).get('token')||''}catch(e){return ''}})();
+    return '<div class="page-head"><div><p class="eyebrow">Nutri Chapina</p><h1>'+t('verifyTitle')+'</h1><p class="sub">'+t('verifyNotice')+'</p></div></div>'
+    +'<section class="card card-pad" style="max-width:520px"><form id="verify-form"><div class="field"><label>'+t('verifyToken')+'</label><input name="token" required minlength="10" value="'+esc(qp)+'"></div>'
+    +'<button class="btn" type="submit">'+t('verifyCta')+'</button></form>'
+    +'<div class="muted-divider"></div><p class="tiny muted">'+t('verifyExpired')+'</p>'
+    +'<form id="resend-form"><div class="field"><label>Email</label><input name="email" type="email" required></div><button class="btn btn-light" type="submit">'+t('resendCta')+'</button></form>'
+    +'<p style="margin-top:14px"><button class="inline-link" data-action="go-login">'+t('haveAccount')+' →</button></p></section>';
+  }
+  function forgot(){
+    return '<div class="page-head"><div><p class="eyebrow">Nutri Chapina</p><h1>'+t('forgotTitle')+'</h1><p class="sub">'+t('forgotSub')+'</p></div></div>'
+    +'<section class="card card-pad" style="max-width:520px"><form id="forgot-form"><div class="field"><label>Email</label><input name="email" type="email" required></div>'
+    +'<button class="btn" type="submit">'+t('forgotCta')+'</button></form>'
+    +'<p style="margin-top:14px"><button class="inline-link" data-action="go-login">'+t('haveAccount')+' →</button></p></section>';
+  }
+  function resetpw(){
+    const qp=(()=>{try{return new URLSearchParams(location.search).get('token')||''}catch(e){return ''}})();
+    return '<div class="page-head"><div><p class="eyebrow">Nutri Chapina</p><h1>'+t('resetTitle')+'</h1></div></div>'
+    +'<section class="card card-pad" style="max-width:520px"><form id="reset-form"><div class="field"><label>'+t('verifyToken')+'</label><input name="token" required minlength="10" value="'+esc(qp)+'"></div>'
+    +'<div class="field"><label>'+t('password')+'</label><input name="password" type="password" required minlength="10" maxlength="128" autocomplete="new-password"></div>'
+    +'<button class="btn" type="submit">'+t('resetCta')+'</button></form>'
+    +'<p style="margin-top:14px"><button class="inline-link" data-action="go-forgot">'+t('forgotCta')+' →</button></p></section>';
   }
   function onboarding(){
     const step=state.obStep||1;
@@ -483,20 +564,20 @@
     const titles=[t('obStep1'),t('obStep2'),t('obStep3')];
     let body='';
     if(step===1){
-      body=`<div class="pill-group">${[['energy',t('obGoalEnergy')],['weight',t('obGoalWeight')],['family',t('obGoalFamily')],['budget',t('obGoalBudget')]].map(([v,l])=>`<button class="pill ${d.goals.includes(v)?'selected':''}" data-action="ob-goal" data-val="${v}" aria-pressed="${d.goals.includes(v)}">${l}</button>`).join('')}</div>
+      body=`<p class="tiny muted">${t('obGoals')} · ${t('obOptional')}</p><div class="pill-group">${[['energy',t('obGoalEnergy')],['weight',t('obGoalWeight')],['family',t('obGoalFamily')],['budget',t('obGoalBudget')]].map(([v,l])=>`<button class="pill ${d.goals.includes(v)?'selected':''}" data-action="ob-goal" data-val="${v}" aria-pressed="${d.goals.includes(v)}">${l}</button>`).join('')}</div>
       <div class="field" style="margin-top:16px"><label>${t('obCultural')}</label><input id="ob-cultural" value="${esc(d.cultural)}" maxlength="500"></div>
       <div class="modal-actions"><span></span><button class="btn" data-action="ob-next" data-step="1">${t('obNext')}</button></div>`;
     }else if(step===2){
-      body=`<div class="field"><label>${t('householdSize')}</label><input id="ob-household" type="number" min="1" max="12" value="${esc(d.household)}"></div>
+      body=`<div class="field"><label>${t('householdSize')} · ${t('obRequired')}</label><input id="ob-household" type="number" min="1" max="12" value="${esc(d.household)}"></div>
       <div class="field"><label>${t('minutes')}</label><select id="ob-time">${options([['15',t('fifteen')],['30',t('thirty')],['45',t('fortyfive')],['60',t('sixty')]],d.time)}</select></div>
       <div class="field"><label>${t('complexity')}</label><select id="ob-skill">${options([['beginner',t('beginner')],['comfortable',t('comfortable')],['advanced',t('advanced')]],d.skill)}</select></div>
       <div class="field"><label>${t('prefStore')}</label><select id="ob-store">${options([['other',t('storeOther')],['walmart','Walmart'],['instacart','Instacart']],d.store)}</select></div>
-      <div class="field"><label>${t('cadence')}</label><select id="ob-cadence">${options([['weekly',t('onceWeek')],['three',t('everyThree')],['daily',t('daily')]],d.cadence)}</select></div>
+      <div class="field"><label>${t('obBudget')} · ${t('obOptional')}</label><input id="ob-budget" type="number" min="1" max="5000" value="${esc(d.budget)}"></div><div class="field"><label>${t('obShared')} · ${t('obOptional')}</label><input id="ob-shared" value="${esc(d.sharedMeals)}" maxlength="500"></div><div class="field"><label>${t('cadence')}</label><select id="ob-cadence">${options([['weekly',t('onceWeek')],['three',t('everyThree')],['daily',t('daily')]],d.cadence)}</select></div>
       <div class="modal-actions"><button class="btn btn-light" data-action="ob-back">${t('obBack')}</button><button class="btn" data-action="ob-next" data-step="2">${t('obNext')}</button></div>`;
     }else{
       body=`<div class="field"><label>${t('obLikes')}</label><input id="ob-likes" value="${esc(d.likes)}"></div>
       <div class="field"><label>${t('obDislikes')}</label><input id="ob-dislikes" value="${esc(d.dislikes)}"></div>
-      <div class="field"><label>${t('obAllergies')}</label><input id="ob-allergies" value="${esc(d.allergies)}"></div>
+      <div class="field"><label>${t('obAllergies')}</label><input id="ob-allergies" value="${esc(d.allergies)}"></div><div class="field"><label>${t('obPicky')} · ${t('obOptional')}</label><input id="ob-picky" value="${esc(d.picky)}" maxlength="500"></div><div class="field"><label>${t('obMealPrep')} · ${t('obOptional')}</label><input id="ob-mealprep" value="${esc(d.mealPrep)}" maxlength="500"></div><div class="field"><label style="display:flex;gap:8px;align-items:flex-start"><input id="ob-consent" type="checkbox" style="margin-top:4px"${d.consent?' checked':''}><span>${t('obConsent')}</span></label></div>
       <div class="modal-actions"><button class="btn btn-light" data-action="ob-back">${t('obBack')}</button><button class="btn" data-action="ob-finish">${t('obFinish')}</button></div>`;
     }
     return `<div class="page-head"><div><p class="eyebrow">${t('obTitle')}</p><h1>${titles[step-1]}</h1><p class="sub">${t('obSub')}</p></div></div>
@@ -505,12 +586,23 @@
   }
   function pkgName(p){const l=(p.locale_data||{})[lang]||(p.locale_data||{}).en||{};return l.name||'Plan'}
   function serverServices(){
+    if(!window.__ncReady){return loadingView();}
     const packs=window.__ncPackages||[];
-    const hasActive=(window.__ncEnts||[]).some(e=>e.kind==='program_access');
-    const cards=packs.map(p=>`<section class="card service-card ${hasActive?'active':''}"><p class="eyebrow">${p.product_type==='recurring'?pick('SUBSCRIPTION','SUSCRIPCIÓN'):pick('ONE-TIME','PAGO ÚNICO')}</p><h2>${esc(pkgName(p))}</h2><p>${esc((((p.locale_data||{}).en||{}).description)||'')}</p><div class="service-points"><div>${icon('check')} ${p.duration_days||'—'} ${pick('days of access','días de acceso')}</div><div>${icon('check')} ${(p.credit_grant||0)} ${pick('consultation credits','créditos de consulta')}</div></div><div class="credit-num" style="margin:12px 0">${esc(money(p.price_minor,p.currency))}</div><button class="btn" data-action="svc-choose" data-id="${p.id}">${t('svcChoose')} ${icon('arrow')}</button></section>`).join('');
+    const paidByVersion={};(window.__ncOrders||[]).forEach(o=>{if(o.state==='paid'&&o.package_version_id)paidByVersion[o.package_version_id]=o;});
+    const hasPlan=!!window.__ncPlan;
+    const hasPaid=(window.__ncOrders||[]).some(o=>o.state==='paid');
+    const expiredEnt=(window.__ncEnts||[]).some(e=>e.valid_to&&new Date(e.valid_to).getTime()<Date.now());
+    const enrollBanner=(state.productInterest?`<div class="notice mb">${icon('spark')}<div>${state.productInterest==='digital'?pick('You came from the 28-day plan page — the matching service is highlighted below. Server prices apply.','Venías de la página del plan de 28 días — el servicio correspondiente está destacado abajo. Aplican los precios del servidor.'):pick('You came from the guided-support page — the matching service is highlighted below. Server prices apply.','Venías de la página de acompañamiento — el servicio correspondiente está destacado abajo. Aplican los precios del servidor.')}</div></div>`:'')
+      +(hasPlan?`<div class="notice mb">${icon('check')}<div>${pick('Active enrollment: your dietitian-assigned plan is live in My plan.','Inscripción activa: tu plan asignado está disponible en Mi menú.')}</div></div>`
+      :hasPaid?`<div class="notice mb">${icon('clock')}<div>${pick('Payment received — your plan is awaiting assignment by the dietitian.','Pago recibido — tu plan está pendiente de asignación por la nutricionista.')}</div></div>`
+      :expiredEnt?`<div class="notice mb">${icon('alert')}<div>${pick('Your previous access has expired. Choose a service below to re-enroll.','Tu acceso anterior venció. Elige un servicio para reinscribirte.')}</div></div>`:'');
+    const cards=packs.map(p=>{const owned=!!paidByVersion[p.id];const topup=p.duration_days==null;const state=hasPlan&&owned?'active':owned?'awaiting':expiredEnt?'re-enroll':'available';
+      const pill=state==='active'?`<span class="pill">${t('svcCurrent')}</span>`:state==='awaiting'?`<span class="pill">${pick('Awaiting assignment','Pendiente de asignación')}</span>`:expiredEnt?`<span class="pill">${pick('Expired — re-enroll','Vencido — reinscríbete')}</span>`:`<button class="btn" data-action="svc-choose" data-id="${p.id}">${t('svcChoose')} ${icon('arrow')}</button>`;
+      return `<section class="card service-card ${owned?'active':''}"><p class="eyebrow">${p.product_type==='recurring'?pick('SUBSCRIPTION','SUSCRIPCIÓN'):pick('ONE-TIME','PAGO ÚNICO')}</p><h2>${esc(pkgName(p))}</h2><p>${esc((((p.locale_data||{})[lang]||{}).description)||(((p.locale_data||{}).en||{}).description)||'')}</p><div class="service-points"><div>${icon('check')} ${p.duration_days||'—'} ${pick('days of access','días de acceso')}</div><div>${icon('check')} ${(p.credit_grant||0)} ${pick('consultation credits','créditos de consulta')}</div></div><div class="credit-num" style="margin:12px 0">${esc(money(p.price_minor,p.currency))}</div><p class="tiny muted">${pick('Staging simulation — no real charge.','Simulación de staging — sin cargo real.')}</p>${pill}</section>`}).join('');
     const pend=window.__ncPending?`<section class="card card-pad"><h2 class="section-title">${pick('Test purchase created','Compra de prueba creada')}</h2><p class="sub">${t('svcMockNote')}</p><button class="btn" data-action="svc-simpay" data-id="${window.__ncPending.order_id}">${t('svcSimPay')}</button></section>`:'';
     const enroll=(window.__ncOrders||[]).map(o=>`<div class="request-card"><strong>${esc(o.id.slice(0,8))}</strong> · ${esc(o.state)} · ${esc(money(o.total_minor,o.currency))}</div>`).join('');
     return `<div class="page-head"><div><p class="eyebrow">${t('servicesEyebrow')}</p><h1>${t('servicesTitle')}</h1><p class="sub">${t('servicesSub')}</p></div></div>
+    ${enrollBanner}
     ${packs.length?`<div class="split" style="grid-template-columns:repeat(2,minmax(0,1fr))">${cards}</div>`:`<div class="empty">${t('svcNoPlans')}</div>`}${pend}
     <section class="card card-pad" style="margin-top:19px"><div class="card-head"><h2>${t('svcEnroll')}</h2></div>${enroll||`<div class="empty">${t('noRequests')}</div>`}<p class="tiny muted" style="margin-top:10px">${t('svcIntro')}</p></section>`;
   }
@@ -518,9 +610,39 @@
   function srvTitle(r){const c=(r.contents||[]).find(x=>x.locale===lang)||r.contents[0]||{};return c.title||''}
   function srvDayMeals(day){return (window.__ncPlan.meals||[]).filter(m=>m.day===day)}
   function srvDays(){const ds=[...new Set((window.__ncPlan.meals||[]).map(m=>m.day))].sort((a,b)=>a-b);return ds.length?ds:[1]}
+  function loadingView(){
+    return `<div class="page-head"><div><p class="eyebrow">Nutri Chapina</p><h1>${t('loading')}</h1></div></div><div class="empty">${t('loading')}</div>`;
+  }
+  function noPlanView(){
+    return `<div class="page-head"><div><p class="eyebrow">${t('menuEyebrow')}</p><h1>${t('menuTitle')}</h1><p class="sub">${t('noPlanYet')}</p></div></div>
+    <section class="card card-pad"><p>${t('noPlanBody')}</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn" data-route="services">${t('viewPlans')}</button><button class="btn btn-light" data-route="consultations">${icon('calendar')} ${t('requestSession')}</button></div></section>`;
+  }
+  function noPlanGroceries(){
+    return `<div class="page-head"><div><p class="eyebrow">${t('groceryEyebrow')}</p><h1>${t('groceryTitle')}</h1><p class="sub">${t('noGrocYet')}</p></div></div>
+    <section class="card card-pad"><p>${t('noPlanBody')}</p><div style="margin-top:14px"><button class="btn" data-route="services">${t('viewPlans')}</button></div></section>`;
+  }
+  function serverOverview(){
+    const C=conState();
+    if(!window.__ncReady||!C.loaded){conRefresh();return loadingView();}
+    const weekStart=mondayOfWeek(new Date());
+    const thisWeek=(window.__ncProgress.completions||[]).filter(c=>String(c.completed_at||'').slice(0,10)>=weekStart);
+    const upcoming=(C.appts||[]).filter(a=>['requested','confirmed'].includes(a.status)&&new Date(a.start_utc).getTime()>Date.now()).sort((x,y)=>String(x.start_utc).localeCompare(String(y.start_utc)));
+    const bal=C.credits&&C.credits.balance?C.credits.balance:{available:0,held:0,used:0};
+    const intro=C.credits&&C.credits.intro?C.credits.intro:{eligible:false};
+    return `<div class="page-head"><div><p class="eyebrow">${t('greeting')}</p><h1>${t('overview')}</h1></div></div>
+    <div class="stats">${stat(t('program'),window.__ncPlan?t('ovActive'):t('ovNone'),t('program'),'leaf')}${stat(t('completedMeals'),String(thisWeek.length),t('thisWeek'),'check')}${stat(t('credits'),String(bal.available),t('creditsAvailable'),'calendar')}</div>
+    <div class="split"><section class="card card-pad"><div class="card-head"><div><h2>${t('yourNextSteps')}</h2></div></div>
+    ${window.__ncPlan?`<button class="inline-link" data-route="myPlan">${t('viewFullMenu')} ${icon('arrow')}</button>`:`<p>${t('noPlanBody')}</p><button class="btn" data-route="services" style="margin-top:10px">${t('viewPlans')}</button>`}
+    <div class="muted-divider"></div>
+    ${upcoming.length?`<p><strong>${t('conUpcoming')}:</strong> ${esc(fmtWhen(upcoming[0].start_utc))}</p><button class="inline-link" data-route="consultations">${t('requestSession')} ${icon('arrow')}</button>`:`<p>${intro.eligible?t('conIntroOk'):t('questionsBody')}</p><button class="inline-link" data-route="consultations">${t('requestSession')} ${icon('arrow')}</button>`}</section>
+    <aside><div class="card card-pad"><div class="card-head"><h2>${t('consultationCredits')}</h2></div><div class="credit-num" style="margin:6px 0">${bal.available} <span class="muted small">${t('conAvail')}</span></div><p class="small muted">${bal.held} ${t('conHeld')} · ${bal.used} ${t('conUsed')}</p></div></aside></div>`;
+  }
   function serverMenu(){
     const days=srvDays();
-    if(window.__ncDay>Math.max(...days)||window.__ncDay<Math.min(...days))window.__ncDay=days[0];
+    const weeks=[];for(let s=1;s<=Math.max(...days);s+=7)weeks.push(days.filter(d=>d>=s&&d<s+7));
+    if(!window.__ncWeek||!weeks[window.__ncWeek-1]||!weeks[window.__ncWeek-1].length)window.__ncWeek=1;
+    const wdays=weeks[window.__ncWeek-1].length?weeks[window.__ncWeek-1]:days;
+    if(wdays.indexOf(window.__ncDay)<0)window.__ncDay=wdays[0];
     const meals=srvDayMeals(window.__ncDay);
     const cards=meals.map(m=>{
       const r=window.__ncPlan.recipes[m.recipe_revision_id];
@@ -529,7 +651,8 @@
       return `<div class="card menu-card"><div class="menu-details"><div class="slot-label">${t(m.slot)} · ${pick('Day','Día')} ${m.day}</div><button class="recipe-title-button" data-action="view-server-recipe" data-id="${m.recipe_revision_id}"><strong>${esc(title)}</strong></button><span class="muted">${serv} ${pick('serving(s)','porción(es)')}${r&&r.nutrition_verified?' · '+t('nutVerified'):''}</span></div><div class="menu-actions"><button class="recipe-open-link" data-action="view-server-recipe" data-id="${m.recipe_revision_id}">${t('openIngredients')} ${icon('arrow')}</button><button class="check-chip ${srvDone(window.__ncPlan.plan.id,m.day,m.slot)?'done':''}" data-action="srv-check" data-day="${m.day}" data-slot="${m.slot}">${srvDone(window.__ncPlan.plan.id,m.day,m.slot)?icon('check'):icon('plus')} ${srvDone(window.__ncPlan.plan.id,m.day,m.slot)?t('planDone'):t('planCheck')}</button><button class="inline-link" data-action="srv-swap" data-day="${m.day}" data-slot="${m.slot}">${t('planSwap')} ${icon('refresh')}</button></div></div>`;
     }).join('');
     return `<div class="page-head"><div><p class="eyebrow">${t('menuEyebrow')}</p><h1>${t('menuTitle')}</h1><p class="sub">${t('menuSub')}</p><p class="muted small">${pick('Assigned plan from your dietitian. Swaps and check-ins arrive with guided support.','Plan asignado por tu nutricionista. Los cambios y registros llegan con el acompañamiento.')}</p></div><button class="btn btn-light" data-route="groceries">${icon('basket')} ${t('reviewList')}</button></div>
-    <div class="daystrip" role="group" aria-label="${t('thisWeek')}">${days.map(d=>`<button class="daybtn ${window.__ncDay===d?'active':''}" data-action="srv-day" data-day="${d}" aria-pressed="${window.__ncDay===d}"><span>${pick('Day','Día')}</span><strong>${d}</strong></button>`).join('')}</div>
+    <div class="pill-group" role="group" aria-label="${t('conWeeks')}">${weeks.map((w,i)=>`<button class="pill ${window.__ncWeek===i+1?'selected':''} " data-action="srv-week" data-week="${i+1}" aria-pressed="${window.__ncWeek===i+1}">${pick('Week ','Semana ')}${i+1}</button>`).join('')}</div>
+    <div class="daystrip" role="group" aria-label="${t('thisWeek')}">${wdays.map(d=>`<button class="daybtn ${window.__ncDay===d?'active':''}" data-action="srv-day" data-day="${d}" aria-pressed="${window.__ncDay===d}"><span>${pick('Day','Día')}</span><strong>${d}</strong></button>`).join('')}</div>
     <div class="split"><section class="menu-cards">${cards||`<div class="empty">${t('noItems')}</div>`}</section></div>`;
   }
   function serverRecipeModal(revId){
@@ -544,8 +667,8 @@
   }
   function srvPeriods(){
     const days=srvDays();const max=Math.max(...days);
-    const cad=state.cadence||'weekly';
-    if(cad==='weekly')return [{label:pick('Monday – Sunday','Lunes – domingo'),from:1,to:Math.min(7,max)}];
+    const cad=((window.__ncPlan&&window.__ncPlan.household&&window.__ncPlan.household.delivery_cadence)||state.cadence||'weekly');
+    if(cad==='weekly'){const out=[];let w=1;for(let s=1;s<=max;s+=7){const e=Math.min(s+6,max);out.push({label:pick('Week ','Semana ')+w+pick(' · Days ',' · Días ')+s+'–'+e,from:s,to:e});w++}return out}
     if(cad==='three'){const out=[];for(let s=1;s<=max;s+=3)out.push({label:`${pick('Day','Día')} ${s}–${Math.min(s+2,max)}`,from:s,to:Math.min(s+2,max)});return out}
     return days.map(d=>({label:`${pick('Day','Día')} ${d}`,from:d,to:d}));
   }
@@ -553,13 +676,13 @@
     const segs=srvPeriods();state.segment=Math.min(Math.max(0,state.segment),segs.length-1);
     const seg=segs[state.segment];const key=seg.from+'-'+seg.to;
     const G=window.__ncGroceries;
-    if(!G||G.key!==key){window.__ncGroceries={key,loading:true,data:null};sj(`/api/v1/me/groceries?from_day=${seg.from}&to_day=${seg.to}`).then(r=>{if(r.ok&&r.j&&r.j.data&&window.__ncGroceries&&window.__ncGroceries.key===key){window.__ncGroceries={key,data:r.j.data};render()}});}
+    if(!G||G.key!==key){window.__ncGroceries={key,loading:true,data:null,error:null};sj(`/api/v1/me/groceries?from_day=${seg.from}&to_day=${seg.to}`).then(function(r){if(!(window.__ncGroceries&&window.__ncGroceries.key===key))return;if(r.ok&&r.j&&r.j.data){window.__ncGroceries={key,data:r.j.data};}else{window.__ncGroceries={key,data:null,error:((r.j&&r.j.error&&r.j.error.message)||'load-failed')};}render();},function(){if(window.__ncGroceries&&window.__ncGroceries.key===key){window.__ncGroceries={key,data:null,error:'load-failed'};render();}});}
     const data=(window.__ncGroceries&&window.__ncGroceries.data)||null;
     const rows=data?data.items.map(x=>`<div class="shopping-row"><label><input type="checkbox" data-action="srv-pantry" data-id="${x.ingredient_id}" ${x.pantry_applied?'checked':''}><span>${esc(x.name)}${x.unconverted?` <small class="muted">(${pick('no conversion','sin conversión')})</small>`:''}</span></label><span class="qty">${x.pantry_applied&&!Number(x.quantity)?t('pantry'):esc(String(x.quantity))+' '+esc(x.unit)}</span><button class="pantry-btn" data-action="srv-pantry" data-id="${x.ingredient_id}">${x.pantry_applied?t('restore'):t('removeFromList')}</button></div>`).join(''):'';
     return `<div class="page-head"><div><p class="eyebrow">${t('groceryEyebrow')}</p><h1>${t('groceryTitle')}</h1><p class="sub">${t('grocerySub')}</p></div><button class="btn btn-light" data-action="srv-copy">${icon('basket')} ${t('copyList')}</button></div>
     <div class="card card-pad" style="margin-bottom:19px"><div class="card-head"><h2>${t('grocRange')}</h2></div><div class="pill-group">${[['weekly','onceWeek'],['three','everyThree'],['daily','daily']].map(([k,l])=>`<button class="pill ${state.cadence===k?'selected':''}" data-action="srv-cadence" data-val="${k}" aria-pressed="${state.cadence===k}">${t(l)}</button>`).join('')}</div></div>
     <section class="card card-pad"><div class="card-head"><div><h2>${t('needToShop')}</h2><p>${seg.label} · ${pick('serves household of','para un hogar de')} ${data?data.household_size:'…'}</p></div></div><div class="pill-group" style="margin-bottom:20px">${segs.map((p,i)=>`<button class="pill ${state.segment===i?'selected':''}" data-action="srv-segment" data-val="${i}">${p.label}</button>`).join('')}</div>
-    ${data?(rows||`<div class="empty">${t('grocEmpty')}</div>`):`<div class="empty">${t('loading')}</div>`}<p class="tiny muted">${t('groceryNote')}</p></section>`;
+    ${data?(rows||`<div class="empty">${t('grocEmpty')}</div>`):((window.__ncGroceries&&window.__ncGroceries.error)?`<div class="empty">${pick('Could not load this grocery list. Quantities are not shown rather than guessed.','No se pudo cargar esta lista. No se muestran cantidades para no adivinar.')}</div><button class="btn btn-light" data-action="srv-groceries-retry">${icon('refresh')} ${pick('Retry','Reintentar')}</button>`:`<div class="empty">${t('loading')}</div>`)}<p class="tiny muted">${t('groceryNote')}</p></section>`;
   }
   // M5 consultations: server-backed booking. Demo (logged-out) view untouched.
   function conState(){
@@ -612,7 +735,7 @@
     <button class="btn" data-action="con-find">${icon('calendar')} ${t('conFind')}</button>
     <div style="margin-top:16px"><h3 class="section-title">${t('conSlots')}</h3>${slotRows||`<div class="empty">${t('conNoSlots')}</div>`}</div></section>
     <aside><div class="card card-pad"><div class="card-head"><h2>${t('conUpcoming')}</h2></div>${upcoming.map(a=>`<div class="request-card"><strong>${fmtWhen(a.start_utc)}</strong> · ${a.kind==='intro'?t('conIntroFree'):Math.round((new Date(a.end_utc).getTime()-new Date(a.start_utc).getTime())/60000)+' '+t('conMin')}<br><span class="muted">${conStatus(a.status)}</span><br><button class="inline-link" data-action="con-resched" data-id="${a.id}">${t('conResched')}</button> <button class="inline-link" data-action="con-cancel" data-id="${a.id}">${t('conCancel')}</button></div>`).join('')||`<div class="empty">${t('conNone')}</div>`}</div>
-    <div class="card card-pad" style="margin-top:19px"><div class="card-head"><h2>${t('conHistory')}</h2></div>${past.map(a=>`<div class="request-card"><strong>${fmtWhen(a.start_utc)}</strong> · ${conStatus(a.status)}${a.has_summary?` � <button class="inline-link" data-action="con-summary" data-id="${a.id}">${t('msgViewSummary')}</button>`:''}</div>`).join('')||`<div class="empty">${t('conNone')}</div>`}</div>
+    <div class="card card-pad" style="margin-top:19px"><div class="card-head"><h2>${t('conHistory')}</h2></div>${past.map(a=>`<div class="request-card"><strong>${fmtWhen(a.start_utc)}</strong> · ${conStatus(a.status)}${a.has_summary?` · <button class="inline-link" data-action="con-summary" data-id="${a.id}">${t('msgViewSummary')}</button>`:''}</div>`).join('')||`<div class="empty">${t('conNone')}</div>`}</div>
     <div class="card card-pad" style="margin-top:19px"><div class="card-head"><h2>${t('conNotes')}</h2></div>${C.notes.slice(0,5).map(n=>`<div class="request-card"><strong>${esc(n.subject)}</strong><br>${esc(n.body)}</div>`).join('')||`<div class="empty">${t('noRequests')}</div>`}</div></aside></div>`;
   }
   // M6 messaging: server-backed threads. Demo (logged-out) view untouched.
@@ -677,12 +800,24 @@
     return `<div class="modal-shade" id="modal-overlay"><div class="modal" role="dialog" aria-modal="true" aria-label="${t('planSwapTitle')}"><div class="modal-head"><h2>${t('planSwapTitle')}</h2><button class="close" data-action="close-modal" aria-label="${t('close')}">×</button></div><p class="sub" style="margin:12px 0 21px">${t('modalSwapCopy')}</p>${opts||`<div class="empty">${t('noItems')}</div>`}</div></div>`;
   }
   function serverProgress(){
-    const C=window.__ncProgress.completions||[];
+    const conS=conState();
+    if(!window.__ncReady||!conS.loaded){conRefresh();return loadingView();}
+    const _allC=window.__ncProgress.completions||[];
     const R=window.__ncProgress.reflections||[];
+    const _pid=(window.__ncPlan&&window.__ncPlan.plan&&window.__ncPlan.plan.id)||window.__ncProgress.active_plan_id||null;
+    const C=_pid?_allC.filter(c=>String(c.plan_id)===String(_pid)):[];
     const weekStart=mondayOfWeek(new Date());
+    const thisWeek=C.filter(c=>String(c.completed_at||'').slice(0,10)>=weekStart);
+    const schedTotal=(window.__ncPlan&&window.__ncPlan.meals)?window.__ncPlan.meals.length:0;
+    const balS=(conS.credits&&conS.credits.balance)||{available:0,held:0,used:0};
+    const pct=schedTotal?Math.round(C.length/schedTotal*100):0;
+    const maxDay=C.reduce((m,c)=>Math.max(m,Number(c.day)||0),0);
+    const curWeek=maxDay?Math.ceil(maxDay/7):1;
+    const upcoming=(conS.appts||[]).filter(a=>['requested','confirmed'].includes(a.status)&&new Date(a.start_utc).getTime()>Date.now()).sort((x,y)=>String(x.start_utc).localeCompare(String(y.start_utc)));
     const past=R.map(r=>`<div class="request-card"><strong>${esc(r.week_start)} · ${esc(r.mood||'')}</strong><br>${esc(r.body||'')}</div>`).join('');
     return `<div class="page-head"><div><p class="eyebrow">${t('progressEyebrow')}</p><h1>${t('progressTitle')}</h1><p class="sub">${t('progressSub')}</p></div></div>
-    <div class="stats">${stat(t('completedMeals'),String(C.length),t('thisWeek'),'check')}${stat(t('credits'),String((window.__ncEnts||[]).length),t('creditsAvailable'),'calendar')}</div>
+    <div class="stats">${stat(t('completedMeals'),String(thisWeek.length),t('thisWeek'),'check')}${stat(t('progTotal'),schedTotal?`${C.length} / ${schedTotal} · ${pct}%`:pick('No plan yet','Sin plan aún'),window.__ncPlan?`${pick('Week ','Semana ')}${curWeek}${maxDay?` · ${pick('Day ','Día ')}${maxDay}`:''}`:t('thisWeek'),'chart')}${stat(t('credits'),String(balS.available),`${t('creditsAvailable')} · ${balS.held} ${t('conHeld')} · ${balS.used} ${t('conUsed')}`,'calendar')}</div>
+    ${upcoming.length?`<section class="card card-pad" style="margin-bottom:19px"><strong>${t('conUpcoming')}:</strong> ${esc(fmtWhen(upcoming[0].start_utc))} <button class="inline-link" data-route="consultations">${t('requestSession')} ${icon('arrow')}</button></section>`:''}
     <div class="split"><section class="card card-pad"><div class="card-head"><div><h2>${t('progReflect')}</h2><p>${t('progMood')} (${esc(weekStart)})</p></div></div>
     <div class="field"><label>${t('todayFeel')}</label><select id="srv-mood">${options([['great',t('feelGreat')],['good',t('feelGood')],['okay',t('feelOkay')],['tough',t('feelTough')],['reset',t('feelReset')]],'good')}</select></div>
     <div class="field"><label>${t('progressTitle')}</label><input id="srv-refl" maxlength="1000" placeholder="${t('noItems')}"></div>
@@ -691,12 +826,13 @@
     <div class="card card-pad" style="margin-top:19px"><div class="card-head"><div><h2>${t('yourNextSteps')}</h2></div></div><button class="inline-link" data-route="myPlan">${t('viewFullMenu')} ${icon('arrow')}</button></div></aside></div>`;
   }
   function serverPreferences(){
+    if(!window.__ncReady){return loadingView();}
     const h=(window.__ncPlan&&window.__ncPlan.household)||{};
     const it=window.__ncIntake||{};
     const arr=v=>Array.isArray(v)?v.join(', '):'';
-    return `<div class="page-head"><div><p class="eyebrow">${t('prefsEyebrow')}</p><h1>${t('prefsTitle')}</h1><p class="sub">${t('prefsSub')}</p></div></div><div class="split">
+    return `<div class="page-head"><div><p class="eyebrow">${t('prefsEyebrow')}</p><h1>${t('prefsTitle')}</h1><p class="sub">${t('prefSubServer')}</p></div></div><div class="split">
     <section class="card card-pad"><div class="card-head"><div><h2>${t('household')}</h2></div></div><form id="srv-house-form" class="profile-grid">
-    <div class="field"><label>${t('householdSize')}</label><input name="household" type="number" min="1" max="12" value="${esc(String(h.household_size||state.household||3))}" required></div>
+    <div class="field"><label>${t('householdSize')}</label><input name="household" type="number" min="1" max="12" value="${esc(String(h.household_size||''))}" required></div>
     <div class="field"><label>${t('minutes')}</label><select name="time">${options([['15',t('fifteen')],['30',t('thirty')],['45',t('fortyfive')],['60',t('sixty')]],String(h.cooking_minutes||30))}</select></div>
     <div class="field"><label>${t('complexity')}</label><select name="skill">${options([['beginner',t('beginner')],['comfortable',t('comfortable')],['advanced',t('advanced')]],h.skill||'comfortable')}</select></div>
     <div class="field"><label>${t('prefStore')}</label><select name="store">${options([['other',t('storeOther')],['walmart','Walmart'],['instacart','Instacart']],h.store||'other')}</select></div>
@@ -710,16 +846,30 @@
     <div class="field"><label>${t('obCultural')}</label><input name="cultural" value="${esc(it.cultural_prefs||'')}" maxlength="500"></div>
     <button class="btn" type="submit">${icon('check')} ${t('prefSaveIntake')}</button></form></div></aside></div>`;
   }
-  // M1 staging integration (progressive enhancement): if a same-origin API
-  // session exists, show the signed-in account. No API -> pure demo, unchanged.
-  window.__ncAccount=null;window.__ncPlan=null;
+  // Auth-gated boot (Finding: no fictional content before auth resolves).
+  // pending: session check in flight -> neutral loading shell, no demo data.
+  // guest: server proved signed-out (401) -> honest demo mode.
+  // failed: check itself unreachable -> explicit error + retry, never silent demo.
+  window.__ncAccount=null;window.__ncPlan=null;window.__ncAuthState='pending';
+  function authShell(kind){
+    const inner=kind==='pending'
+      ? `<p class="eyebrow">Nutri Chapina</p><h1>${t('authCheck')}</h1>`
+      : `<p class="eyebrow">Nutri Chapina</p><h1>${t('authFailed')}</h1><p class="sub">${t('authFailedSub')}</p><div class="modal-actions" style="justify-content:center"><button class="btn" data-action="auth-retry">${t('authRetry')}</button></div>`;
+    return `<div class="app"><main class="main"><div class="content"><section class="card card-pad" style="max-width:520px;margin:8vh auto;text-align:center" role="status" aria-live="polite">${inner}</section></div></main></div>`;
+  }
   async function probeAccount(){
+    window.__ncAuthState='pending';render();
     try{
       const r=await fetch('/api/v1/me',{credentials:'same-origin'});
-      if(!r.ok)return;
+      if(!r.ok){
+        if(r.status===401&&window.__ncAccount){ncClearAll();window.__ncAccount=null;state.route='login';window.__ncAuthState='guest';render();toast(t('sessExpired'));}
+        else{window.__ncAuthState='guest';render();}
+        return;
+      }
       const j=await r.json().catch(()=>null);
-      if(!(j&&j.data&&j.data.user&&j.data.user.email))return;
+      if(!(j&&j.data&&j.data.user&&j.data.user.email)){window.__ncAuthState='guest';render();return;}
       window.__ncAccount={email:j.data.user.email,id:j.data.user.id};
+      window.__ncAuthState='authed';
       try{
         const p=await (await fetch('/api/v1/me/plans',{credentials:'same-origin'})).json().catch(()=>null);
         if(p&&Array.isArray(p.data)&&p.data.length){
@@ -738,8 +888,9 @@
         }
       }catch(e){}
       render();
-    }catch(e){}
+    }catch(e){if(!window.__ncAccount)window.__ncAuthState='failed';render();}
   }
+  purgeLegacyDrafts();
   probeAccount().then(()=>refreshServerState());
   render();
 })();

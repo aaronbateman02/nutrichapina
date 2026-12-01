@@ -24,7 +24,15 @@ async function scopedClientIds(viewerId: string, roles: string[]): Promise<strin
   return r.rows.map((x) => x.user_id);
 }
 
-export const QUESTION_OPEN_QUOTA = 3;
+export const QUESTION_OPEN_QUOTA_DEFAULT = 3;
+// M6.5: the three-open-question quota is a configurable rule (D08). The
+// default preserves current behavior until the owner approves a new policy.
+export function questionOpenQuota(): number {
+  const raw = Number(process.env.QUESTION_OPEN_QUOTA ?? QUESTION_OPEN_QUOTA_DEFAULT);
+  if (!Number.isFinite(raw)) return QUESTION_OPEN_QUOTA_DEFAULT;
+  return Math.max(1, Math.min(100, Math.floor(raw)));
+}
+export const QUESTION_OPEN_QUOTA = QUESTION_OPEN_QUOTA_DEFAULT;
 
 // ---------- customer ----------
 export const custMsg = Router();
@@ -54,7 +62,7 @@ custMsg.post('/messages/threads', async (req, res) => {
       "SELECT COUNT(*)::text AS n FROM conversations WHERE client_id=$1 AND kind='question' AND status IN ('open','answered')",
       [req.user!.id],
     );
-    if (Number(open.rows[0].n) >= QUESTION_OPEN_QUOTA) return fail(req, 'conflict', 409, res);
+    if (Number(open.rows[0].n) >= questionOpenQuota()) return fail(req, 'conflict', 409, res);
   }
   const c = await query<{ id: string }>(
     'INSERT INTO conversations(client_id,kind,topic,status) VALUES ($1,$2,$3,$4) RETURNING id',
@@ -170,6 +178,10 @@ staffMsg.put('/appointments/:id/notes', async (req, res) => {
   const scope = await scopedClientIds(req.user!.id, req.user!.roles);
   if (scope && !scope.includes(a.rows[0].client_id)) return fail(req, 'forbidden', 403, res);
   if (a.rows[0].status !== 'completed') return fail(req, 'conflict', 409, res);
+  const prev = await query<{ summary: string; goals: string[]; private_notes: string; author_id: string | null; shared_at: string | null }>(
+    'SELECT summary,goals,private_notes,author_id,shared_at FROM consultation_notes WHERE appointment_id=$1',
+    [req.params.id],
+  );
   await query(
     `INSERT INTO consultation_notes(appointment_id,summary,goals,private_notes,author_id,shared_at)
      VALUES ($1,$2,$3,$4,$5,CASE WHEN $6 THEN now() ELSE NULL END)
@@ -177,6 +189,17 @@ staffMsg.put('/appointments/:id/notes', async (req, res) => {
        shared_at=CASE WHEN $6 THEN COALESCE(consultation_notes.shared_at,now()) ELSE NULL END,
        updated_at=now()`,
     [req.params.id, p.data.summary, p.data.goals, p.data.private_notes, req.user!.id, p.data.share],
+  );
+  // M6.5: auditable revision history. The pre-change snapshot is preserved so
+  // un-sharing (shared -> draft) is recorded, never a silent deletion.
+  const was = prev.rows[0] ?? null;
+  const action = p.data.share && !was?.shared_at ? 'shared'
+    : !p.data.share && was?.shared_at ? 'unshared'
+    : 'draft_saved';
+  await query(
+    `INSERT INTO consultation_note_revisions(appointment_id,summary,goals,private_notes,author_id,shared_at,action)
+     VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+    [req.params.id, was?.summary ?? '', was?.goals ?? [], was?.private_notes ?? '', was?.author_id ?? req.user!.id, was?.shared_at ?? null, action],
   );
   await audit(req.user!.id, 'appointment', req.params.id, p.data.share ? 'notes_shared' : 'notes_draft');
   if (p.data.share) await notify(a.rows[0].client_id, 'appointment_completed', await clientLocaleOf(a.rows[0].client_id));
@@ -188,6 +211,11 @@ staffMsg.get('/appointments/:id/notes', async (req, res) => {
   if (!a.rowCount) return fail(req, 'not_found', 404, res);
   const scope = await scopedClientIds(req.user!.id, req.user!.roles);
   if (scope && !scope.includes(a.rows[0].client_id)) return fail(req, 'forbidden', 403, res);
-  const n = await query('SELECT summary,goals,private_notes,shared_at,updated_at FROM consultation_notes WHERE appointment_id=$1', [req.params.id]);
-  res.json({ data: n.rows[0] ?? null, error: null, request_id: req.id });
+  const n = await query<{ summary: string; goals: string[]; private_notes: string; shared_at: string | null; updated_at: string }>('SELECT summary,goals,private_notes,shared_at,updated_at FROM consultation_notes WHERE appointment_id=$1', [req.params.id]);
+  if (!n.rowCount) return res.json({ data: null, error: null, request_id: req.id });
+  const rev = await query(
+    'SELECT action,summary,goals,shared_at,author_id,created_at FROM consultation_note_revisions WHERE appointment_id=$1 ORDER BY created_at DESC LIMIT 20',
+    [req.params.id],
+  );
+  res.json({ data: { ...n.rows[0], revisions: rev.rows }, error: null, request_id: req.id });
 });

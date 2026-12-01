@@ -5,13 +5,26 @@ import { query } from '../db.js';
 import { msg } from '../i18n.js';
 import { requireAuth, requireRole, audit, rateLimit } from '../auth.js';
 
-// M3 mock-first billing. STRIPE_MODE=mock (default) simulates Checkout + webhooks
-// with zero money movement; swapping the real key in later is config-only and the
-// fulfillment path (idempotent grants) is identical in both modes.
+// M6.5 fail-closed billing. Mock checkout/webhooks simulate with zero money
+// movement, but ONLY when explicitly enabled (ALLOW_MOCK_BILLING=true).
+// STRIPE_MODE is opt-in: 'live' | 'test' | 'mock'. Anything else (including
+// unset) behaves as mock-gated-off. Production without live/test Stripe
+// refuses to start (see validateBillingEnv, called from buildApp).
 type BillMode = 'mock' | 'test' | 'live';
 function billMode(): BillMode {
-  const m = (process.env.STRIPE_MODE || 'mock').toLowerCase();
-  return m === 'test' || m === 'live' ? m : 'mock';
+  const m = (process.env.STRIPE_MODE || '').toLowerCase();
+  if (m === 'live') return 'live';
+  if (m === 'test') return 'test';
+  return 'mock';
+}
+export function mockAllowed(): boolean {
+  return process.env.ALLOW_MOCK_BILLING === 'true';
+}
+export function validateBillingEnv(): void {
+  const mode = billMode();
+  if (process.env.NODE_ENV === 'production' && mode !== 'live' && mode !== 'test') {
+    throw new Error('billing misconfigured: production requires STRIPE_MODE=live (or test); mock billing is staging-only');
+  }
 }
 
 const fail = (req: { locale: 'en' | 'es' }, code: string, status: number, res: { status: (n: number) => { json: (b: unknown) => void } }) =>
@@ -68,7 +81,9 @@ billingRouter.post('/billing/checkout', requireAuth, async (req, res) => {
   if (!pv.rowCount || pv.rows[0].sale_status !== 'published') return fail(req, 'not_found', 404, res);
   if (pv.rows[0].price_minor == null) return fail(req, 'invalid_input', 422, res);
   const mode = billMode();
-  if (mode !== 'mock') return fail(req, 'billing_unavailable', 501, res);
+  // Mock checkout is a staging test double: it requires an explicit opt-in
+  // flag and never runs on missing configuration alone.
+  if (mode !== 'mock' || !mockAllowed()) return fail(req, 'billing_unavailable', 501, res);
   const customerId = await getOrCreateCustomer(req.user!.id);
   const sessionId = `mock_cs_${randomUUID().replace(/-/g, '').slice(0, 24)}`;
   const order = await query<{ id: string }>(
@@ -95,7 +110,7 @@ billingRouter.get('/billing/invoices', requireAuth, async (req, res) => {
 });
 
 // Refunds default to manual owner review (D07): records only, never auto-revoke.
-billingRouter.post('/billing/refunds', async (req, res) => {
+billingRouter.post('/billing/refunds', requireAuth, requireRole('administrator'), async (req, res) => {
   if (!req.user!.roles.includes('administrator')) return fail(req, 'forbidden', 403, res);
   const p = z.object({ order_id: z.string().uuid(), amount_minor: z.number().int().positive(), reason: z.string().max(500).default('') }).safeParse(req.body);
   if (!p.success) return fail(req, 'invalid_input', 422, res);
@@ -109,7 +124,7 @@ billingRouter.post('/billing/refunds', async (req, res) => {
   res.status(201).json({ data: { id: r.rows[0].id, status: 'requested' }, error: null, request_id: req.id });
 });
 
-billingRouter.post('/billing/refunds/:id/decide', async (req, res) => {
+billingRouter.post('/billing/refunds/:id/decide', requireAuth, requireRole('administrator'), async (req, res) => {
   if (!req.user!.roles.includes('administrator')) return fail(req, 'forbidden', 403, res);
   const p = z.object({ approve: z.boolean() }).safeParse(req.body);
   if (!p.success) return fail(req, 'invalid_input', 422, res);
@@ -118,7 +133,7 @@ billingRouter.post('/billing/refunds/:id/decide', async (req, res) => {
   if (cur.rows[0].status !== 'requested') return fail(req, 'conflict', 409, res);
   const next = p.data.approve ? 'approved' : 'rejected';
   await query('UPDATE refunds SET status=$1,decided_by=$2 WHERE id=$3', [next, req.user!.id, req.params.id]);
-  await audit(req.user!.id, 'refund', req.params.id, next);
+  await audit(req.user!.id, 'refund', String(req.params.id), next);
   res.json({ data: { ok: true, status: next }, error: null, request_id: req.id });
 });
 
@@ -154,19 +169,30 @@ webhookRouter.post('/webhooks/stripe', async (req, res) => {
   const mode = billMode();
   let evt: { id: string; type: string; data?: { object?: Record<string, unknown> } };
   if (mode === 'mock') {
-    // Mock webhooks are a staging-only test double (never prod: no API exists
-    // there at all). Even in mock, the caller must own the order (or be staff):
-    // completing someone else's checkout must not be triggerable by customers.
+    // Mock webhooks are a staging-only test double, gated behind the
+    // explicit ALLOW_MOCK_BILLING=true flag (never on missing config).
+    if (!mockAllowed()) {
+      res.status(501).json({ data: null, error: { code: 'billing_unavailable', message: msg('billing_unavailable', req.locale) }, request_id: req.id });
+      return;
+    }
+    // Real Stripe calls this route unauthenticated, but mock completions are
+    // customer/staff-initiated simulations: require a signed-in caller.
+    if (!req.user) return fail(req, 'unauthorized', 401, res);
+    if (!rateLimit(`webhook:${req.user.id}`, 30, 3600_000)) return fail(req, 'locked', 429, res);
     const p = z.object({ id: z.string().min(1).max(120), type: z.string().min(1).max(120), data: z.object({ object: z.record(z.string(), z.unknown()) }).optional() }).safeParse(req.body);
     if (!p.success) return fail(req, 'invalid_input', 422, res);
     const obj = (p.data.data?.object ?? {}) as Record<string, unknown>;
     const meta = obj.metadata as Record<string, unknown> | undefined;
     const orderId = (meta?.order_id as string | undefined) ?? (obj.id as string | undefined);
-    if (orderId) {
-      const own = await query<{ client_id: string }>('SELECT client_id FROM orders WHERE id::text=$1 OR stripe_checkout_session_id=$1', [orderId]);
-      if (own.rowCount && own.rows[0].client_id !== (req.user?.id ?? null) && !(req.user?.roles.includes('administrator') || req.user?.roles.includes('dietitian'))) {
-        return fail(req, 'forbidden', 403, res);
-      }
+    // The caller must own the order (or be staff): completing someone else's
+    // checkout must not be triggerable by customers. Unknown orders are
+    // rejected outright instead of creating orphan payment events.
+    if (!orderId) return fail(req, 'invalid_input', 422, res);
+    const own = await query<{ client_id: string }>('SELECT client_id FROM orders WHERE id::text=$1 OR stripe_checkout_session_id=$1', [orderId]);
+    if (!own.rowCount) return fail(req, 'not_found', 404, res);
+    if (own.rows[0].client_id !== req.user.id && !req.user.roles.includes('administrator') && !req.user.roles.includes('dietitian')) {
+      await audit(req.user.id, 'order', orderId, 'foreign_webhook_attempt');
+      return fail(req, 'forbidden', 403, res);
     }
     evt = { id: p.data.id, type: p.data.type, data: p.data.data as { object: Record<string, unknown> } | undefined };
   } else {

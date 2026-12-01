@@ -10,7 +10,7 @@ import staffRoutes from './routes/staff.js';
 import catalogRoutes from './routes/catalog.js';
 import programRoutes from './routes/programs.js';
 import importRoutes from './routes/imports.js';
-import { billingRouter, webhookRouter, publicRouter } from './routes/billing.js';
+import { billingRouter, webhookRouter, publicRouter, validateBillingEnv } from './routes/billing.js';
 import staffSched, { custSched } from './routes/scheduling.js';
 import { custMsg, staffMsg } from './routes/messaging.js';
 import debugRoutes from './routes/debug.js';
@@ -22,6 +22,9 @@ declare global {
 }
 
 export function buildApp(): express.Express {
+  // Fail-closed billing: a production build without live/test Stripe refuses
+  // to start rather than silently enabling mock billing.
+  validateBillingEnv();
   const app = express();
   app.disable('x-powered-by');
   app.use(cookieParser());
