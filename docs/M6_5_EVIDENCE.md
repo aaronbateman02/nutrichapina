@@ -1,8 +1,10 @@
-# M6.5 evidence — product integrity, UX refinement & end-to-end quality (staging, 2026-12-01)
+# M6.5 evidence — product integrity, UX refinement & end-to-end quality (staging, 2026-12-01; remediation current as of final run e2e163666)
 
 Authorization: M6.5 directive (M1–M6 provisionally accepted). Staging only.
 Prod untouched. All walkthrough data fictional. Branch:
-`feature/m6-5-product-integrity` (14 commits, SHAs below).
+`feature/m6-5-product-integrity` (see `git log`; remediation sections below
+supersede earlier counts: API **61/61** incl. S13, Playwright **67 passed /
+0 failed / 2 skipped-by-design** across desktop EN+ES and mobile).
 
 ## P0 — integrity and safety
 
@@ -194,6 +196,12 @@ Prod untouched. All walkthrough data fictional. Branch:
   follow existing green patterns (S1–S7 green in staging per prior runs).
 
 ## Staging deploy (2026-12-01, host 77.112.201.29, staging only)
+
+> Historical note: the original M6.5 deploy record below cites 58/58 and an
+> unexecuted browser suite. Both are superseded — the current gate is API
+> **61/61** (incl. S13) and Playwright **67 passed / 0 failed /
+> 2 skipped-by-design** (run e2e163666, desktop EN+ES + mobile).
+> The deploy/verify/rollback procedure itself is unchanged.
 
 - Pre-deploy gate: full API suite on the host against `nutrichapina_test`
   (ephemeral, staging DB untouched) — **58/58 green** (9 files). Three
@@ -448,3 +456,58 @@ passing-after on the isolated e2e stack:
   fetched); topup/booking credit reads poll to eventual consistency;
   booking asserted on the confirmation toast, not the always-present
   'Upcoming' header. (`apps/e2e/tests/`)
+
+## Re-review remediation: localStorage drafts + auth boot states (Dec 1 2026, second review)
+
+Final gate: API **61/61** (9 files, incl. new S13 draft-merge test),
+Playwright **67 passed / 0 failed / 2 skipped-by-design** (69 total,
+desktop EN+ES + mobile, run e2e163666) — customer journey, both dietitian
+journeys, 17 negative/security scenarios, cleanup isolation, 3 onboarding-
+privacy tests, 3 auth-startup tests. Cleanup: 2314 rows / 35 tables, zero
+leftovers, survivor intact, rerun safe.
+
+### Finding 1 (high): onboarding drafts in localStorage
+- Root cause: syncObInputs/persistObDraft wrote goals, allergies, food
+  restrictions and household answers into per-account localStorage keys
+  that survive logout (and a legacy key any older build could read).
+- Fix: drafts persist only through the authenticated intake + household
+  endpoints (server-merged, never completed by drafts; step handlers
+  already PUT steps 1-2, a debounced push now covers free-text/step-3
+  fields too). In-memory draft per session; guests keep memory-only
+  drafts (reload drops them — intended). `obDraft()` rebuilds from the
+  server record plus the `/me` household (newly cached); a one-time
+  migration deletes legacy `obDraftVals` from every stored key at
+  boot/login/logout. localStorage now holds only non-sensitive UI
+  prefs (route, step, product interest, demo prefs).
+- Regression: API S13 (partial PUTs merge, completed_at stays null, no
+  consent row); browser `onboarding-privacy.spec.ts` (values absent from
+  storage, server resume after reload, logout purge + login resume,
+  legacy-key purge).
+- Files: dashboard `app.js`, `apps/api/tests/m65.test.ts`,
+  `apps/e2e/tests/onboarding-privacy.spec.ts`.
+
+### Finding 2 (medium-high): fictional content before auth resolves
+- Root cause: boot rendered the guest demo immediately while the session
+  check was still in flight; a failed check stayed silent in guest mode.
+- Fix: `__ncAuthState` pending/guest/failed. Loading shell is neutral
+  (no demo content, no account data); failed shell names the problem and
+  offers retry (re-probe) instead of silent guest mode; 401 maps to
+  honest signed-out guest. Unverified/pending states never render demo.
+- Regression: browser `auth-startup.spec.ts` (slow /me shows loading
+  with zero demo content then resolves; logged-in reload never flashes
+  demo; aborted /me shows the error state and retry recovers to guest).
+- Files: dashboard `app.js`, `apps/e2e/tests/auth-startup.spec.ts`.
+
+### Related fixes found by the new green runs
+- Draft household answers now read back: `obDraft()` previously sourced
+  household only from the active plan (null pre-assignment), so resumed
+  drafts lost household fields; refresh now caches the `/me` household
+  and the debounced push re-reads it. (Caught by onboarding-privacy.)
+- Hamburger race on mobile: post-login repaint storms made the drawer
+  toggle a silent no-op; `gotoRoute` now verifies the drawer opened and
+  retries the whole open-and-click sequence. (Caught by mobile grocery.)
+- Booking credit race: the test asserted on the always-present Upcoming
+  header before the booking POST committed; now waits for the booking
+  response plus confirmation toast. (Caught as a one-off flake.)
+- Follow-up (out of scope): the manage console has the same guest-first
+  boot shape; flagged for a later pass (no demo-data mixing involved).
