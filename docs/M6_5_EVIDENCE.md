@@ -193,6 +193,39 @@ Prod untouched. All walkthrough data fictional. Branch:
 - DB suites (`m65` S1–S10 + M1–M6) require staging Postgres; S8/S9/S10
   follow existing green patterns (S1–S7 green in staging per prior runs).
 
+## Staging deploy (2026-12-01, host 77.112.201.29, staging only)
+
+- Pre-deploy gate: full API suite on the host against `nutrichapina_test`
+  (ephemeral, staging DB untouched) — **58/58 green** (9 files). Three
+  initial failures were test-env issues, not regressions, all fixed in
+  branch: stale host `node_modules` (reinstalled via `npm ci`), `S8`
+  wrong expected statuses (provider/rule create return 201), non-UUID
+  idempotency key in S8 (API requires UUID), missing dietitian scope in
+  S8 (assigned-scope enforced), `T15` upload dir (default `/srv/uploads`
+  unwritable outside containers — `tests/setup.ts` now defaults to a temp
+  dir), `S10` path (now searches repo + `/opt/nutrichapina-staging/site`).
+- Synced `apps/api/{src,migrations,tests,public}` and
+  `apps/static-site/site/` to `/opt/nutrichapina-staging/`; fixed
+  directory perms (700 → 755) so nginx can serve the new assets.
+- Rebuilt `nutrichapina-site:staging` + `nutrichapina-api:staging`;
+  applied migration `017_m65_notes_history` via one-off container;
+  recreated `nutrichapina-staging` (:8083) + `nutrichapina-api` (:8084)
+  with identical flags. Prod containers/images untouched.
+- Post-deploy: landing 200, `/dashboard/` 200, `/manage/` 200,
+  `/api/v1/me` 401 envelope, prod `/` 200; served JS contains
+  `srv-week`/`productInterest` (dashboard), `ov-goto`/`builderTools`/
+  `schedToday` (manage), `go:/dashboard` (landing); both smoke
+  harnesses pass with zero startup errors.
+- API walkthrough (fictional `verify.m65.*` account): register → verify
+  → login → `/me` → public packages → groceries without plan 404s
+  honestly → full ordered cleanup (audit rows first), zero rows left.
+- Rollback: previous images retained as dangling tags; host source
+  backup in `/tmp/m65rollback`; `api_src` mirror intentionally not
+  touched (stale copy, not used by builds).
+- Repeatable scripts committed in `ops/`: `staging-inventory.sh`,
+  `staging-install-test.sh`, `staging-test.sh`, `staging-build.sh`,
+  `staging-recreate.sh`, `staging-verify.sh`.
+
 ## Outstanding limitations
 
 - Playwright suite committed but not executed (needs staging + browsers).
