@@ -158,7 +158,7 @@ async function cleanRunCatalog(scope: string): Promise<void> {
   }
 }
 
-/** Register + verify via the app so UI tests start at login. */
+/** Register + verify via the app so UI tests start at login. Idempotent for retries. */
 export async function apiRegister(email: string, password: string, locale = 'en'): Promise<void> {
   assertAppTarget();
   const r = await fetch(`${BASE}/api/v1/auth/register`, {
@@ -166,7 +166,7 @@ export async function apiRegister(email: string, password: string, locale = 'en'
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password, locale }),
   });
-  if (!r.ok) throw new Error(`register failed for ${email}: ${r.status}`);
+  if (!r.ok && r.status !== 409) throw new Error(`register failed for ${email}: ${r.status}`);
   await verifyEmail(email);
 }
 

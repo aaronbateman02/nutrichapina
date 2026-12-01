@@ -59,10 +59,14 @@ test.describe('dietitian journey', () => {
     const slots = await api.get(`/api/v1/me/consultations/slots?provider_id=${seeds().providerId}&from=${nextMonday(3)}&to=${nextMonday(10)}&duration_min=15`);
     const slotList = ((await slots.json()) as { data: { slots: { start_utc: string }[] } }).data.slots;
     if (!slotList.length) throw new Error('no fixture slots');
-    const bk = await api.post('/api/v1/me/consultations/appointments', {
-      data: { provider_id: seeds().providerId, start_utc: slotList[0].start_utc, duration_min: 15, kind: 'intro', idempotency_key: crypto.randomUUID() },
-    });
-    if (!bk.ok()) throw new Error('fixture booking failed: ' + bk.status());
+    let booked = false;
+    for (const s of slotList) {
+      const bk = await api.post('/api/v1/me/consultations/appointments', {
+        data: { provider_id: seeds().providerId, start_utc: s.start_utc, duration_min: 15, kind: 'intro', idempotency_key: crypto.randomUUID() },
+      });
+      if (bk.ok()) { booked = true; break; }
+    }
+    if (!booked) throw new Error('fixture booking failed on all slots');
     // support thread for the reply flow
     const th = await api.post('/api/v1/me/messages/threads', {
       data: { kind: 'support', topic: `e2e diet reply ${RUN_ID}`, body: 'Where is my grocery list?' },

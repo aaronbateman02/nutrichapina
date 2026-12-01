@@ -27,7 +27,7 @@ const PW = 'Neg-Pass-123';
 async function registerVerified(email: string, password: string): Promise<void> {
   const api = await baseRequest.newContext({ baseURL: BASE });
   const reg = await api.post('/api/v1/auth/register', { data: { email, password, locale: 'en' } });
-  if (!reg.ok()) throw new Error('register failed');
+  if (!reg.ok() && reg.status() !== 409) throw new Error('register failed: ' + reg.status());
   const c = dbc(); await c.connect();
   try { await c.query('UPDATE users SET email_verified_at=now() WHERE email=$1', [email]); }
   finally { await c.end(); await api.dispose(); }
@@ -37,6 +37,12 @@ base.describe('negative journeys', () => {
   base('customer without a plan sees honest empty states', async ({ browser }) => {
     const email = tag('noplan');
     await registerVerified(email, PW);
+    // onboard so the dashboard (not the onboarding flow) renders the empty plan
+    const api = await baseRequest.newContext({ baseURL: BASE });
+    await api.post('/api/v1/auth/login', { data: { email, password: PW } });
+    await api.put('/api/v1/me/intake', { data: { goals: ['steady energy'], consent_version: 'v1-staging', completed: true } });
+    await api.put('/api/v1/me/household', { data: { household_size: 2 } });
+    await api.dispose();
     const ctx = await browser.newContext({ baseURL: BASE });
     const page = await ctx.newPage();
     await page.goto('/dashboard/?route=login');
@@ -69,8 +75,11 @@ base.describe('negative journeys', () => {
     } finally { await c2.end(); }
     const cust = await baseRequest.newContext({ baseURL: BASE });
     await cust.post('/api/v1/auth/login', { data: { email, password: PW } });
+    // history is preserved in the list, but the plan body is unreachable
     const plans = await cust.get('/api/v1/me/plans');
-    expect(plans.status()).toBe(404);
+    expect(plans.ok()).toBeTruthy();
+    const planId = ((await plans.json()) as { data: { id: string }[] }).data[0].id;
+    expect((await cust.get(`/api/v1/me/plans/${planId}`)).status()).toBe(404);
     await cust.dispose();
     const ctx = await browser.newContext({ baseURL: BASE });
     const page = await ctx.newPage();

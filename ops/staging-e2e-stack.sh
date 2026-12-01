@@ -27,6 +27,8 @@ AI_PROVIDER=none
 AI_MODEL=none
 AI_API_KEY=none
 ALLOW_MOCK_BILLING=true
+AUTH_REGISTER_RATE_MAX=1000
+AUTH_LOGIN_RATE_MAX=1000
 EOF
   chmod 600 "$EDIR/api.env"
   cat > "$EDIR/nginx.conf" <<'EOF'

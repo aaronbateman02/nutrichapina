@@ -21,7 +21,8 @@ async function rolesOf(userId: string): Promise<string[]> {
 }
 
 router.post('/register', async (req, res) => {
-  if (!rateLimit(`reg:${req.ip}`, 10, 3600_000)) return err(req, 'locked', 429, res);
+  const regMax = Number(process.env.AUTH_REGISTER_RATE_MAX ?? 10);
+  if (!rateLimit(`reg:${req.ip}`, Number.isFinite(regMax) && regMax > 0 ? Math.floor(regMax) : 10, 3600_000)) return err(req, 'locked', 429, res);
   const p = z.object({ email: Email, password: Password, locale: z.enum(['en', 'es']).optional() }).safeParse(req.body);
   if (!p.success) return err(req, 'invalid_input', 422, res);
   const email = p.data.email.toLowerCase();
