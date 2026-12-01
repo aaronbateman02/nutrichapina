@@ -155,6 +155,8 @@ describe('M6.5 full-program groceries', () => {
   });
 
   it('S8 notes revision history: share and unshare are recorded, never silent', async () => {
+    const dietRow = await pool.query<{ id: string }>("SELECT id FROM users WHERE email='m65diet@example.com'");
+    await pool.query('UPDATE client_profiles SET primary_professional_id=$1 WHERE user_id=$2', [dietRow.rows[0].id, custId]);
     const me = await diet.post('/api/v1/staff/providers/me').send({ display_name: 'M65 Diet', timezone: 'UTC' });
     expect(me.status).toBe(201);
     const pid = me.body.data.id as string;
