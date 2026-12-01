@@ -361,23 +361,31 @@ Prod untouched. All walkthrough data fictional. Branch:
 
 ## Remediation test matrix (executed on staging host, isolated test DB)
 
+Run `e2e159322` (branch `feature/m6-5-product-integrity`, commit `e10f1da`):
+
 - API suite (`apps/api`): **60/60 green** (M1–M6 T1–T46, m65 S1–S12,
   billing-safety S1–S3, localization S10) — run pre-deploy as a hard
   gate; suite log retained at `/tmp/api-suite.log`.
-- `tsc --noEmit` (api) + `node --check` (both frontends): clean.
+- `tsc --noEmit` (api + e2e) + `node --check` (both frontends): clean.
 - Playwright (`apps/e2e`, isolated stack, run-scoped fixtures):
-  [FINAL COUNTS TO BE RECORDED FROM THE GREEN RUN — desktop-en/es +
-  mobile, customer journey + dietitian (2 tests) + 17 negative +
-  isolation (2 tests), plus global setup/teardown assertions.]
-- Cleanup evidence: per-table deletion counts in teardown log; final
-  zero-row assertion; keepalive survivor; rerun safety.
+  **49 passed, 0 failed, 2 skipped** (51 total, 3.6 min, 1 worker).
+  The 2 skips are the mobile-viewport test skipped by design on the two
+  desktop projects. Projects: desktop-en + desktop-es + mobile-en.
+  Coverage: full customer journey (24 steps) + dietitian journey (2 tests:
+  overview/record/recipe/menu-build/publish/assign, then appointment
+  lifecycle/notes/shared-summary/reply/credits) + 17 negative/security
+  scenarios + 2 cleanup-isolation tests, plus global setup/teardown
+  assertions (DB identity, app/DB match, storage states, zero leftovers).
+- Cleanup evidence: `e2e cleanup deleted 2188 rows across 35 tables`;
+  `e2e teardown ok: scope clean, survivor intact, rerun safe`
+  (keepalive row survived, repeat cleanup safe, zero `e2e.%` rows remain).
 - Deployment evidence: staging `landing/dashboard/manage` 200,
-  `/api/v1/me` 401 envelope, resource caps from `docker inspect`,
+  `/api/v1/me` 401 envelope, resource caps from `docker inspect`
+  (api 512MB/0.5 CPU, site 256MB/0.5 CPU, postgres 1GB untouched),
   prod `/` 200 with prod containers untouched (uptime undisturbed).
 
 ## Outstanding limitations
 
-- Playwright suite committed but not executed (needs staging + browsers).
 - Notes drafts (pre-submit edits) are not preserved across repaints;
   only messaging replies have draft protection.
 - Availability "open window" exception still renders as a generic note;
@@ -385,3 +393,58 @@ Prod untouched. All walkthrough data fictional. Branch:
 - Consultation booking concurrency/double-complete/duplicate-webhook
   rely on automation (T32–T39), unchanged.
 - No live retailer, pricing, billing, or health-data handling.
+
+## Round 2+3 remediation: trace-root-caused fixes (Dec 1 2026)
+
+Every fix below was root-caused from Playwright traces (network + console
++ DOM snapshots + failure screenshots), verified failing-before /
+passing-after on the isolated e2e stack:
+
+- **Route restore on reload** (Finding 8 class): boot read the logged-out
+  guest key (route=login), stranding authed users on the login page after
+  reload. `loadAccountState()` now restores the account's stored content
+  route; onboarding force-route still wins for incomplete intake.
+  (`apps/static-site/site/dashboard/app.js`)
+- **Drawer submit suicide** (deterministic, all drawer forms): the manage
+  click dispatcher resolved `closest('[data-action]')` to the backdrop
+  (`sched-close`/`msg-back`) for clicks on controls without their own
+  action (submit buttons), closing the drawer + repainting BEFORE the
+  browser's default submit ran → "Form submission canceled". Fixed by
+  ignoring submit-button clicks in the dispatcher and scoping action
+  resolution inside the clicked `[data-stop]` region.
+  (`apps/static-site/site/manage/app.js`)
+- **Single static toast + bilingual fix**: `shell()` rendered a second
+  `#toast` inside `#app`, so every repaint wiped toasts; additionally
+  `toast(en,es)` did `B(en,es)` internally while 60 call sites pass a
+  pre-resolved string, yielding empty toasts in Spanish (English
+  accidentally worked). (`apps/static-site/site/manage/app.js`)
+- **Dead pantry checkbox** (Finding 11 class): the dashboard click
+  dispatcher only handles `<button>` ancestors, so the pantry checkbox
+  never fired. Extracted `toggleServerPantry()`; wired to both the button
+  (click) and the checkbox (`change` listener, matching the existing
+  `checked-grocery` pattern); failure path re-renders to snap back.
+  (`apps/static-site/site/dashboard/app.js`)
+- **Fixture-row targeting**: the shared dietitian sees sibling in-scope
+  customers' appointments; "first sched-appt row" was ambiguous and the
+  test completed/shared the wrong appointment. Now targets the row
+  containing the fixture customer's email.
+  (`apps/e2e/tests/dietitian.journey.spec.ts`)
+- **Drawer-close before navigation**: open drawers (backdrop covers the
+  screen) block sidebar nav clicks until timeout. Tests now close drawers
+  explicitly (mirrors real use).
+  (`apps/e2e/tests/dietitian.journey.spec.ts`)
+- **Storage-state expiry**: fixture sessions outlived the 15-min JWT on
+  long runs (mobile staff showed STAFF DEMO). `ACCESS_TOKEN_TTL` env
+  (default `15m` unchanged); e2e stack sets 300m. Auth logic untouched.
+  (`apps/api/src/auth.ts`, `ops/staging-e2e-stack.sh`)
+- **Spanish manage locale**: the console reads language from
+  localStorage, not the browser locale, so desktop-es ran English UI.
+  The `staffPage` fixture sets `nutri-admin-lang=es` for desktop-es;
+  assertions accept both pill languages.
+  (`apps/e2e/helpers/auth.ts`)
+- **Settle-waits + honest waits** (no app change): wait for the
+  transition refetch + network quiescence before touching repainted
+  forms; per-week grocery fetches awaited (each of the 4 weeks provably
+  fetched); topup/booking credit reads poll to eventual consistency;
+  booking asserted on the confirmation toast, not the always-present
+  'Upcoming' header. (`apps/e2e/tests/`)
