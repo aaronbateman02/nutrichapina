@@ -12,7 +12,7 @@
     "test:isolation": "playwright test tests/isolation.spec.ts"
   },
   "devDependencies": {
-    "@playwright/test": "^1.49.0",
+    "@playwright/test": "1.49.0",
     "@types/node": "^22.0.0",
     "@types/pg": "^8.23.1",
     "bcryptjs": "^3.0.0",

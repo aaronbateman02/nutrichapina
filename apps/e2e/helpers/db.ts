@@ -140,13 +140,14 @@ async function cleanRunCatalog(scope: string): Promise<void> {
     const like = `e2e.${scope}.%@example.test`;
     const users = '(SELECT id FROM users WHERE email LIKE $1)';
     await c.query('BEGIN');
+    // E2E-named program templates cascade to versions + day slots (must go
+    // before recipe revisions: day slots reference revisions without cascade)
+    await c.query(`DELETE FROM program_templates WHERE name LIKE 'E2E ${scope} %'`);
     // E2E-authored recipes (contents/images/items cascade from revisions)
     await c.query(`DELETE FROM recipe_revisions WHERE recipe_id IN (SELECT id FROM recipes WHERE created_by IN ${users})`, [like]);
     await c.query(`DELETE FROM recipes WHERE created_by IN ${users}`, [like]);
     await c.query(`DELETE FROM ingredients WHERE canonical_name LIKE 'E2E ${scope} %'`);
     await c.query(`DELETE FROM plan_approval_events WHERE actor_id IN ${users}`, [like]);
-    // E2E-named program templates cascade to versions + day slots
-    await c.query(`DELETE FROM program_templates WHERE name LIKE 'E2E ${scope} %'`);
     await c.query(`DELETE FROM users WHERE email LIKE $1`, [like]);
     await c.query('COMMIT');
   } catch (e) {
