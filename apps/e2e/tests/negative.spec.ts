@@ -52,6 +52,7 @@ base.describe('negative journeys', () => {
     await page.locator('#login-form input[type="email"]').fill(email);
     await page.locator('#login-form input[type="password"]').fill(PW);
     await page.locator('#login-form button[type="submit"]').click();
+    await page.waitForFunction(() => !!(window as unknown as { __ncAccount?: unknown }).__ncAccount, null, { timeout: 20000 });
     await expect(page.getByText(T('No meal plan|not assigned|Explore', 'Sin plan|no asignado|Explora')).first()).toBeVisible();
     await expect(page.getByText(/Marisol/).first()).toHaveCount(0);
     await ctx.close();
@@ -92,6 +93,7 @@ base.describe('negative journeys', () => {
     await page.locator('#login-form input[type="email"]').fill(email);
     await page.locator('#login-form input[type="password"]').fill(PW);
     await page.locator('#login-form button[type="submit"]').click();
+    await page.waitForFunction(() => !!(window as unknown as { __ncAccount?: unknown }).__ncAccount, null, { timeout: 20000 });
     await expect(page.getByText(T('No meal plan|not assigned|Explore', 'Sin plan|no asignado|Explora')).first()).toBeVisible();
     await ctx.close();
   });
@@ -128,6 +130,7 @@ base.describe('negative journeys', () => {
     await page.locator('#login-form input[type="email"]').fill(bEmail);
     await page.locator('#login-form input[type="password"]').fill(PW);
     await page.locator('#login-form button[type="submit"]').click();
+    await page.waitForFunction(() => !!(window as unknown as { __ncAccount?: unknown }).__ncAccount, null, { timeout: 20000 });
     await expect(page.getByText(aEmail).first()).toHaveCount(0);
     await ctx.close();
   });
@@ -260,6 +263,7 @@ base.describe('negative journeys', () => {
     await page.locator('#login-form input[type="email"]').fill(email);
     await page.locator('#login-form input[type="password"]').fill(PW);
     await page.locator('#login-form button[type="submit"]').click();
+    await page.waitForFunction(() => !!(window as unknown as { __ncAccount?: unknown }).__ncAccount, null, { timeout: 20000 });
     await expect(page.locator('#login-form')).toHaveCount(0);
     await page.locator('[data-action="go-logout"]').click();
     await expect(page.locator('[data-action="go-login"]').first()).toBeVisible();
@@ -291,6 +295,7 @@ base.describe('negative journeys', () => {
     await page.locator('#login-form input[type="email"]').fill(email);
     await page.locator('#login-form input[type="password"]').fill(PW);
     await page.locator('#login-form button[type="submit"]').click();
+    await page.waitForFunction(() => !!(window as unknown as { __ncAccount?: unknown }).__ncAccount, null, { timeout: 20000 });
     await page.getByRole('button', { name: /groceries|compras/i }).first().click();
     await page.route('**/api/v1/me/groceries*', (route) => route.abort());
     await page.locator('[data-action="srv-segment"]').nth(1).click();
@@ -315,6 +320,7 @@ base.describe('negative journeys', () => {
     await page.locator('#login-form input[type="email"]').fill(email);
     await page.locator('#login-form input[type="password"]').fill(PW);
     await page.locator('#login-form button[type="submit"]').click();
+    await page.waitForFunction(() => !!(window as unknown as { __ncAccount?: unknown }).__ncAccount, null, { timeout: 20000 });
     await gotoRoute(page, /messages|mensajes/i);
     await expect(page.getByText(/No messages|no hay|Sin hilos|empty/i).first()).toBeVisible();
     await page.waitForTimeout(2500);
@@ -336,6 +342,7 @@ base.describe('negative journeys', () => {
     await page.locator('#login-form input[type="email"]').fill(email);
     await page.locator('#login-form input[type="password"]').fill(PW);
     await page.locator('#login-form button[type="submit"]').click();
+    await page.waitForFunction(() => !!(window as unknown as { __ncAccount?: unknown }).__ncAccount, null, { timeout: 20000 });
     await expect(page.locator('[data-action="go-logout"]').first()).toBeVisible();
     await page.locator('[data-action="go-logout"]').click();
     await expect(page.locator('[data-action="go-login"]').first()).toBeVisible();

@@ -2,7 +2,7 @@
 // real UI. API is used for fixtures (catalog, credits, assignment) and
 // verification; every claimed user action happens in the browser.
 import { expect, request as baseRequest } from '@playwright/test';
-import { test, expectCustomerAuthed, customerEmail } from '../helpers/auth';
+import { test, expectCustomerAuthed, waitForAuthed, gotoRoute, customerEmail } from '../helpers/auth';
 import { BASE, tag, fileNS } from '../helpers/db';
 const NS = fileNS();
 import { readFileSync } from 'node:fs';
@@ -48,7 +48,7 @@ test.describe('customer journey', () => {
     await page.locator('#login-form input[type="email"]').fill(email);
     await page.locator('#login-form input[type="password"]').fill(password);
     await page.locator('#login-form button[type="submit"]').click();
-    await expectCustomerAuthed(page, email);
+    await waitForAuthed(page, email);
     await api.post('/api/v1/auth/login', { data: { email, password } });
 
     // 4. onboarding questionnaire
@@ -82,7 +82,7 @@ test.describe('customer journey', () => {
     await expect(page.getByText(/Marisol/).first()).toHaveCount(0);
 
     // 6-8. select the 28-day program + mock purchase + entitlement
-    await page.getByRole('button', { name: T('services', 'servicios') }).click();
+    await gotoRoute(page, T('services', 'servicios'));
     const packs = await api.get('/api/v1/public/packages');
     expect(packs.ok()).toBeTruthy();
     const packList = (await packs.json()) as { data: { id: string; duration_days: number | null }[] };
@@ -125,7 +125,7 @@ test.describe('customer journey', () => {
 
     // 10. assigned 28-day menu renders by week
     await page.goto('/dashboard/');
-    await page.getByRole('button', { name: T('plan|menu', 'men|plan') }).first().click();
+    await gotoRoute(page, T('plan|menu', 'men|plan'));
     await expect(page.getByText(T('Week 1', 'Semana 1')).first()).toBeVisible();
     await expect(page.getByText(T('Week 4', 'Semana 4')).first()).toBeVisible();
 
@@ -173,9 +173,9 @@ test.describe('customer journey', () => {
     }).toPass();
 
     // 17-18. meal check-in + progress math
-    await page.getByRole('button', { name: T('plan|menu', 'men|plan') }).first().click();
+    await gotoRoute(page, T('plan|menu', 'men|plan'));
     await page.locator('[data-action="srv-check"]').first().click();
-    await page.getByRole('button', { name: T('progress', 'progreso') }).click();
+    await gotoRoute(page, T('progress', 'progreso'));
     await expect(page.getByText(/\/ 84/).first()).toBeVisible();
 
     // 19-20. book a consultation, confirm credit reservation
@@ -191,7 +191,7 @@ test.describe('customer journey', () => {
     expect(bal.available).toBe(1);
 
     // 21. product-support message
-    await page.getByRole('button', { name: T('messages', 'mensajes') }).first().click();
+    await gotoRoute(page, T('messages', 'mensajes'));
     await page.locator('#msg-new-form select[name="kind"]').selectOption('support');
     const topic = `e2e support ${Date.now()}`;
     await page.locator('#msg-new-form input[name="topic"]').fill(topic);
@@ -206,8 +206,8 @@ test.describe('customer journey', () => {
     await page.locator('#login-form input[type="email"]').fill(email);
     await page.locator('#login-form input[type="password"]').fill(password);
     await page.locator('#login-form button[type="submit"]').click();
-    await expectCustomerAuthed(page, email);
-    await page.getByRole('button', { name: T('progress', 'progreso') }).click();
+    await waitForAuthed(page, email);
+    await gotoRoute(page, T('progress', 'progreso'));
     await expect(page.getByText(/\/ 84/).first()).toBeVisible();
 
     // no fictional personal data anywhere while authenticated

@@ -35,6 +35,15 @@ export async function gotoRoute(page: Page, name: string | RegExp): Promise<void
   await page.getByRole("button", { name }).first().click();
 }
 
+export async function waitForAuthed(page: Page, email: string): Promise<void> {
+  await page.waitForFunction(
+    (want) => (window as unknown as { __ncAccount?: { email?: string } }).__ncAccount?.email === want,
+    email,
+    { timeout: 20000 },
+  );
+  await expectCustomerAuthed(page, email);
+}
+
 export function customerEmail(): string {
   return readFileSync(join(STATE_DIR, 'customer-email.txt'), 'utf8').trim();
 }

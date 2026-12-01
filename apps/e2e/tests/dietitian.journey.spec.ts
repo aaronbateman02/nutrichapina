@@ -120,11 +120,12 @@ test.describe('dietitian journey', () => {
     expect(await daySelects.count()).toBe(21);
     for (let i = 0; i < 21; i++) {
       await daySelects.nth(i).selectOption(revId);
+      await expect(daySelects.nth(i)).toHaveValue(revId);
     }
-    // completeness + preview reflect the filled grid
-    await expect(page.getByText(/21 of 21|21 de 21/).first()).toBeVisible();
+    // completeness + preview reflect the filled grid (repainted after save)
     await page.locator('[data-action="program-save"]').click();
     await expect(page.getByText(/Slots saved|guardados/i).first()).toBeVisible();
+    await expect(page.getByText(/21 of 21|21 de 21/).first()).toBeVisible();
     // publish through the approval chain (server rules enforced)
     await page.locator('[data-action="program-submit"]').click();
     await page.locator('[data-action="program-approve"]').click();
