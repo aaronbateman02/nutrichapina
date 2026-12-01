@@ -168,6 +168,9 @@ test.describe('dietitian journey', () => {
     await page.locator('#staff-notes-form textarea[name="summary"]').fill('Ate well this week.');
     await page.locator('#staff-notes-form input[name="goals"]').fill('Add protein at breakfast');
     await page.locator('#staff-notes-form textarea[name="private_notes"]').fill('Watch sodium, private.');
+    // let any in-flight refetch land: a repaint between the click's
+    // actionability check and its dispatch detaches the target silently
+    await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => undefined);
     await page.locator('#staff-notes-form button[type="submit"]').click();
     // the submit refetches the appointment (repaint); wait for it before the share submit
     await page.waitForResponse(/\/api\/v1\/staff\/appointments\/[^/]+\/notes/, { timeout: 20000 }).catch(() => undefined);
@@ -183,6 +186,7 @@ test.describe('dietitian journey', () => {
     expect(before.status()).toBe(404);
     // share the summary
     await page.locator('#staff-notes-form input[name="share"]').check();
+    await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => undefined);
     await page.locator('#staff-notes-form button[type="submit"]').click();
     await expect(page.getByText(/Notes saved|guardadas|Shared|Compartido/i).first()).toBeVisible();
     const after = await api.get(`/api/v1/me/consultations/appointments/${done.id}/summary`);
@@ -204,6 +208,7 @@ test.describe('dietitian journey', () => {
     await gotoRoute(page, /Client messages|Mensajes/i);
     await page.locator('[data-action="sched-msg"]').first().click();
     await expect(page.locator('#staff-msg-form textarea[name="body"]')).toHaveValue(draftText);
+    await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => undefined);
     await page.locator('#staff-msg-form button[type="submit"]').click();
     await expect(page.getByText(/Reply sent|enviada/i).first()).toBeVisible();
     await expect(async () => {
@@ -228,6 +233,7 @@ test.describe('dietitian journey', () => {
       if (tagName === 'SELECT') await reason.first().selectOption({ index: 1 });
       else await reason.first().fill('E2E adjustment');
     }
+    await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => undefined);
     await page.locator('#staff-adjust-form button[type="submit"]').click();
     await expect(page.getByText(/Adjustment saved|guardado|ajuste/i).first()).toBeVisible();
 

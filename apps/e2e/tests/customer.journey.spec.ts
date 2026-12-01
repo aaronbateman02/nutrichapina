@@ -98,8 +98,12 @@ test.describe('customer journey', () => {
     await page.locator(`[data-action="svc-choose"][data-id="${topup!.id}"]`).click();
     await expect(page.locator('[data-action="svc-simpay"]').first()).toBeVisible();
     await page.locator('[data-action="svc-simpay"]').first().click();
-    const balAfterTopup = await api.get('/api/v1/me/consultations/credits');
-    expect(((await balAfterTopup.json()) as { data: { balance: { available: number } } }).data.balance.available).toBeGreaterThanOrEqual(2);
+    // the mock webhook fulfills synchronously, but the test's read races the
+    // click handler's POST: poll until the grant lands instead of asserting once
+    await expect(async () => {
+      const b = await api.get('/api/v1/me/consultations/credits');
+      expect(((await b.json()) as { data: { balance: { available: number } } }).data.balance.available).toBeGreaterThanOrEqual(2);
+    }).toPass({ timeout: 20000 });
 
     // 9. dietitian assigns a published program (fixture via API as dietitian)
     const dctx = await baseRequest.newContext({ baseURL: BASE });
@@ -159,18 +163,23 @@ test.describe('customer journey', () => {
     // 14-16. groceries for all four weeks + pantry adjustment updates totals
     // (hamburger-aware: on mobile the sidebar nav is hidden until opened)
     await gotoRoute(page, T('groceries|shopping', 'compras'));
+    // groceries for all four weeks: wait for each weekly fetch (a slow
+    // response must not be mistaken for the next segment's rows, and a
+    // repaint mid-click would silently detach the pantry control below)
     const segments = page.locator('[data-action="srv-segment"]');
     expect(await segments.count()).toBeGreaterThanOrEqual(4);
     for (let i = 0; i < 4; i++) {
+      const segFetch = page.waitForResponse(new RegExp(`/api/v1/me/groceries\\?[^ ]*from_day=${i * 7 + 1}&`), { timeout: 60000 }).catch(() => undefined);
       await segments.nth(i).click();
+      await segFetch;
       await expect(page.locator('.shopping-row, .empty').first()).toBeVisible();
     }
-    await segments.nth(0).click();
+    {
+      const segFetch = page.waitForResponse(/\/api\/v1\/me\/groceries\?[^ ]*from_day=1&/, { timeout: 60000 }).catch(() => undefined);
+      await segments.nth(0).click();
+      await segFetch;
+    }
     await expect(page.locator('.shopping-row .qty').first()).toBeVisible();
-    // let the segment fetch land before touching row controls: a repaint
-    // between actionability check and dispatch detaches the target and the
-    // click becomes a silent no-op (no request, no state change)
-    await page.waitForResponse(/\/api\/v1\/me\/groceries\?[^ ]*from_day=1/, { timeout: 20000 }).catch(() => undefined);
     const before = await page.locator('.shopping-row .qty').first().textContent();
     await page.locator('[data-action="srv-pantry"]').first().click();
     await expect(async () => {
