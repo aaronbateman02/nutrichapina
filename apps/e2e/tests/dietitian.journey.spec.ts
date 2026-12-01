@@ -62,13 +62,13 @@ test.describe('dietitian journey', () => {
     const upcoming = ((await mine.json()) as { data: { status: string; start_utc: string }[] }).data.filter((a) => ["requested", "confirmed"].indexOf(a.status) >= 0 && new Date(a.start_utc).getTime() > Date.now());
     if (!upcoming.length) {
     await mockPurchase(api, seeds().packageTopupId);
-    const slots = await api.get(`/api/v1/me/consultations/slots?provider_id=${seeds().providerId}&from=${nextMonday(3)}&to=${nextMonday(10)}&duration_min=15`);
+    const slots = await api.get(`/api/v1/me/consultations/slots?provider_id=${seeds().providerId}&from=${nextMonday(3)}&to=${nextMonday(10)}&duration_min=30`);
     const slotList = ((await slots.json()) as { data: { slots: { start_utc: string }[] } }).data.slots;
     if (!slotList.length) throw new Error('no fixture slots');
     let booked = false;
     for (const s of slotList) {
       const bk = await api.post('/api/v1/me/consultations/appointments', {
-        data: { provider_id: seeds().providerId, start_utc: s.start_utc, duration_min: 15, kind: 'intro', idempotency_key: crypto.randomUUID() },
+        data: { provider_id: seeds().providerId, start_utc: s.start_utc, duration_min: 30, kind: 'paid', idempotency_key: crypto.randomUUID() },
       });
       if (bk.ok()) { booked = true; break; }
     }
