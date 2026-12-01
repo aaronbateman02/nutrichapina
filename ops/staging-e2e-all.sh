@@ -10,7 +10,6 @@ DECLARE rid text; pat text;
 BEGIN
   -- catalog first: slots reference revisions (no cascade), templates cascade slots
   DELETE FROM program_templates WHERE name LIKE 'E2E %';
-  DELETE FROM ingredients WHERE canonical_name LIKE 'E2E %';
   FOR rid IN SELECT DISTINCT split_part(email, '.', 2) FROM users WHERE email LIKE 'e2e.%@example.test' LOOP
     pat := 'e2e.' || rid || '.%@example.test';
     DELETE FROM messages WHERE sender_id IN (SELECT id FROM users WHERE email LIKE pat);
@@ -52,6 +51,7 @@ BEGIN
     DELETE FROM providers WHERE user_id IN (SELECT id FROM users WHERE email LIKE pat);
     DELETE FROM recipe_revisions WHERE recipe_id IN (SELECT id FROM recipes WHERE created_by IN (SELECT id FROM users WHERE email LIKE pat));
     DELETE FROM recipes WHERE created_by IN (SELECT id FROM users WHERE email LIKE pat);
+    DELETE FROM ingredients WHERE canonical_name LIKE 'E2E ' || rid || ' %';
     DELETE FROM plan_approval_events WHERE actor_id IN (SELECT id FROM users WHERE email LIKE pat);
     DELETE FROM users WHERE email LIKE pat;
   END LOOP;
