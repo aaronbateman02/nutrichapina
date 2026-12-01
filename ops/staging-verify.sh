@@ -24,7 +24,7 @@ echo "me: $(curl -s -b $JAR $BASE/api/v1/me | head -c 200)"
 echo "packages: $(curl -s $BASE/api/v1/public/packages | head -c 120)"
 echo "groceries-no-plan: $(curl -s -b $JAR "$BASE/api/v1/me/groceries?from_day=1&to_day=7" | head -c 160)"
 echo "notes-table: $(docker exec nutrichapina-postgres psql -U nutri -d nutrichapina -tAc "SELECT count(*) FROM consultation_note_revisions;")"
-echo "=== cleanup ==="
-docker exec nutrichapina-postgres psql -U nutri -d nutrichapina -c "DELETE FROM users WHERE email='$EM';" 2>&1 | head -2
+echo "=== cleanup (dependency order) ==="
+docker exec nutrichapina-postgres psql -U nutri -d nutrichapina -c "DELETE FROM audit_events WHERE actor_id IN (SELECT id FROM users WHERE email LIKE 'verify.m65.%'); DELETE FROM users WHERE email LIKE 'verify.m65.%';" 2>&1 | head -4
 docker exec nutrichapina-postgres psql -U nutri -d nutrichapina -tAc "SELECT count(*) FROM users WHERE email LIKE 'verify.m65.%';"
 rm -f $JAR
