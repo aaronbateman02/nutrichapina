@@ -54,22 +54,37 @@ docs.instacart.com, May 2026 revision)
 - Instacart's own guidance: **cache the URL and reuse it**; regenerate
   only when contents change (matches our M7.1 cache design).
 
-## B. Live execution — BLOCKED (attempt made 2026-12-01, key rejected)
+## B. Live execution — BLOCKED: shared-access route retired (verified 2026-12-01; two keys tried)
 
-A key was supplied and stored server-side only
-(`/opt/nutrichapina-e2e/composio.env`, mode 600, never in repo/chat/logs).
-A metadata-only probe (`toolkits.getToolkitBySlug('INSTACART')` +
-`tools.get(userId, { toolkits: ['INSTACART'] })`, `@composio/core@0.32.0`)
-returned HTTP **401 `APIKey_InvalidAPIKey`: "Invalid API key"** — i.e. the
-value is not a recognized Composio project API key, so no tool schemas
-could be fetched and no tool executed. No Instacart calls were made; no
-charges, accounts, or customer data were involved.
+A valid Composio project API key is now provisioned server-side only
+(`/opt/nutrichapina-e2e/composio.env`, mode 600; value never in repo, chat,
+or logs — only its 23-char length was ever displayed). Authenticated
+metadata calls succeed (toolkit fetch, tool schemas, version list), so the
+key itself works. Tool execution does not:
 
-**Still needed to unblock:** a valid Composio **project** API key
-(dashboard.composio.dev → project → API keys; paste value only into the
-staging env file above). Then re-run the metadata probe followed by the
-section-C shopping-list run below. Until a 200-class auth response is
-observed, M7.0 remains not technically verified.
+1. `tools.execute(INSTACART_CREATE_SHOPPING_LIST_PAGE, {version:
+   20260618_00, ...})` → **HTTP 410**: "Toolkit INSTACART version
+   20260618_00 is retired and its tools can no longer be executed."
+2. Retried at `20261101_00` (newest available version) → same 410.
+   Retried with `latest` + `dangerouslySkipVersionCheck` → same 410
+   (latest resolves to the retired newest).
+3. Root cause (docs.composio.dev/docs/migration-guide/no-auth-to-instant):
+   **Composio retired all No Auth / shared-access routes on 2026-11-13**
+   (18 days before this spike). An older pinned version cannot preserve
+   retired shared access ("An older toolkit version isn't a way to
+   preserve retired shared access").
+4. Replacement path checked: Instant. Per-tool metadata for all four
+   Instacart tools reports **`instant: null`** (shopping list, recipe
+   page, recipe link, nearby retailers) — i.e. no Instant support.
+   The toolkit also exposes no auth-config fields and no OAuth flow, so
+   there is no user-connection path either.
+
+**Verdict: M7.0 is technically NEGATIVE via Composio as of 2026-12-01.**
+There is currently no executable path for the Instacart toolkit: direct
+execution is retired on every version, Instant does not cover any of its
+tools, and no user-connection mechanism exists. The 15-item fictional
+payload was built and validated client-side (see scaffold + mocked
+tests) but never sent — zero provider calls with side effects were made.
 
 ## C. Shopping-list runbook (ready; executes once unblocked)
 
@@ -105,8 +120,14 @@ keeps live customer activation blocked under D12 even if technically green.
 
 ## Verdict
 
-M7.0 is **not technically verified**: toolkit, version (`20260618_00`),
-tool slugs, schemas, SDK (`0.32.0`) and the underlying API shape are
-recorded from public sources, and the adapter scaffold + mocked tests
-exist — but no live Composio call has succeeded. The single blocker is a
-human-provisioned Composio project API key (staging env only).
+M7.0 is **technically NEGATIVE via Composio** (decided 2026-12-01, two valid
+keys tried): toolkit, versions, tool slugs, schemas, SDK (`0.32.0`) and the
+underlying API shape are recorded from public sources plus live metadata
+calls, and the adapter scaffold + mocked tests exist — but no live Composio
+call can succeed: direct execution is retired on every version (HTTP 410),
+Instant covers none of the four tools, and no user-connection mechanism
+exists. Remaining options (owner decision, none executed): (a) ask Composio
+support whether Instacart access will return and re-run this exact spike;
+(b) direct Instacart Developer Platform integration (needs Instacart key
+approval + D12 sign-off); (c) keep manual export + copy-list and close M7
+as not-feasible-via-Composio.

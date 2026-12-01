@@ -16,6 +16,12 @@ import type {
 } from './types.js';
 
 export const INSTACART_TOOLKIT = 'INSTACART';
+// NOTE (M7.0 spike 2026-12-01): all direct-execution versions including the
+// newest (20261101_00) return HTTP 410 — Composio retired the No Auth /
+// shared-access route on 2026-11-13 — and none of the four tools reports
+// Instant support, so there is currently no executable path. This pin is
+// kept as the last documented version; M7.1 remains gated on Composio
+// restoring access or an approved alternative (see M7_COMPOSIO_FEASIBILITY).
 export const INSTACART_TOOLKIT_VERSION = '20260618_00';
 export const INSTACART_CREATE_LIST_TOOL = 'INSTACART_CREATE_SHOPPING_LIST_PAGE';
 export const COMPOSIO_SDK_VERSION = '0.32.0';
