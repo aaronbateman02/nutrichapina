@@ -234,4 +234,23 @@ describe('M6.5 full-program groceries', () => {
     const ev2 = await pool.query<{ n: string }>('SELECT COUNT(*)::text AS n FROM consent_events WHERE user_id=$1', [cid]);
     expect(ev2.rows[0].n).toBe('1');
   });
+
+  it('S12 same-origin check honors ports (proxy must forward $http_host)', async () => {
+    // mismatched port (proxy dropped it): blocked
+    const bad = await request(app).post('/api/v1/auth/register')
+      .set('Host', 'e2e.local')
+      .set('Origin', 'http://e2e.local:8093')
+      .send({ email: 's12-bad@example.com', password: 'longenoughpassword' });
+    expect(bad.status).toBe(403);
+    // matching host+port: allowed
+    const ok = await request(app).post('/api/v1/auth/register')
+      .set('Host', 'e2e.local:8093')
+      .set('Origin', 'http://e2e.local:8093')
+      .send({ email: 's12-ok@example.com', password: 'longenoughpassword' });
+    expect(ok.status).toBe(201);
+    const c = await pool.query<{ n: string }>("SELECT COUNT(*)::text AS n FROM users WHERE email LIKE 's12-%'");
+    expect(c.rows[0].n).toBe('1');
+    await pool.query("DELETE FROM audit_events WHERE actor_id IN (SELECT id FROM users WHERE email LIKE 's12-%')");
+    await pool.query("DELETE FROM users WHERE email LIKE 's12-%'");
+  });
 });
