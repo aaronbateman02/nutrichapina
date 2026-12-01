@@ -86,7 +86,7 @@ async function main(): Promise<void> {
   writeFileSync(join(STATE_DIR, 'seeds.json'), JSON.stringify(seeds));
 
   // 5. Storage states via real browser login (per-test contexts reuse them).
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: ['--no-sandbox'] });
   try {
     const customerEmail = tag('customer');
     await fetch(`${BASE}/api/v1/auth/register`, {
