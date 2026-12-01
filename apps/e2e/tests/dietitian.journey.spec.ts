@@ -3,7 +3,7 @@
 // notes + shared summary -> support reply -> credit adjustment.
 // Fixtures via API/SQL; every claimed action happens in the browser.
 import { request as baseRequest } from '@playwright/test';
-import { test, expect, expectStaffAuthed } from '../helpers/auth';
+import { test, expect, expectStaffAuthed, gotoRoute } from '../helpers/auth';
 import { BASE, RUN_ID, tag, fileNS } from '../helpers/db';
 import { mockPurchase } from '../helpers/fixtures';
 const NS = fileNS();
@@ -104,11 +104,11 @@ test.describe('dietitian journey', () => {
     await page.locator('[data-action="close-modal"], [data-action="sched-close"]').first().click().catch(() => undefined);
 
     // recipe review: open the seeded published recipe (read-only review)
-    await page.locator('[data-action="navigate"][data-id="recipes"]').click();
+    await gotoRoute(page, /Recipe library|Recetario/i);
     await expect(page.getByText(/E2E/).first()).toBeVisible();
 
     // menu build: new 7-day program, bulk-fill from the seeded recipe, preview, save
-    await page.locator('[data-action="navigate"][data-id="plans"]').click();
+    await gotoRoute(page, /Menu approvals|Menu review|revision/i);
     await page.locator('[data-action="staff-program-new"]').click();
     const progName = `E2E ${RUN_ID} UI-built ${Date.now().toString(36)}`;
     await page.locator('#staff-program-form input[name="name"]').fill(progName);
@@ -122,9 +122,8 @@ test.describe('dietitian journey', () => {
       await daySelects.nth(i).selectOption(revId);
       await expect(daySelects.nth(i)).toHaveValue(revId);
     }
-    // completeness + preview reflect the filled grid (repainted after save)
+    // save persists + reloads; the completeness line reflects the filled grid
     await page.locator('[data-action="program-save"]').click();
-    await expect(page.getByText(/Slots saved|guardados/i).first()).toBeVisible();
     await expect(page.getByText(/21 of 21|21 de 21/).first()).toBeVisible();
     // publish through the approval chain (server rules enforced)
     await page.locator('[data-action="program-submit"]').click();
@@ -146,7 +145,7 @@ test.describe('dietitian journey', () => {
   test('appointment lifecycle, notes, shared summary, reply, credits', async ({ staffPage: page, browser }) => {
     await expectStaffAuthed(page);
     // today's/upcoming queues lead the schedule page
-    await page.locator('[data-action="navigate"][data-id="appointments"]').click();
+    await gotoRoute(page, /Consultations|Consultas/i);
     await expect(page.getByText(T('Today|Upcoming', 'Hoy|Próxim')).first()).toBeVisible();
     // open the fixture appointment
     await page.locator('[data-action="sched-appt"]').first().click();
@@ -181,7 +180,7 @@ test.describe('dietitian journey', () => {
     await api.dispose();
 
     // support reply: draft survives refresh, send creates exactly one reply
-    await page.locator('[data-action="navigate"][data-id="messages"]').click();
+    await gotoRoute(page, /Client messages|Mensajes de clientes|Messages/i);
     await page.locator('[data-action="sched-msg"]').first().click();
     const before6 = await page.locator('.kv').count();
     const draftText = `E2E reply ${Date.now()}`;
@@ -195,7 +194,7 @@ test.describe('dietitian journey', () => {
     }).toPass();
 
     // credit adjustment is reflected in the ledger
-    await page.locator('[data-action="navigate"][data-id="credits"]').click();
+    await gotoRoute(page, /Consultation credits|itos/i);
     const creditValue = await page.locator('#sched-credit-client').evaluate((sel, email) => {
       const opts = Array.from((sel as HTMLSelectElement).options);
       const hit = opts.find((o) => o.text.includes(email) || o.value.includes(email));

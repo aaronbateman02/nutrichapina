@@ -424,6 +424,7 @@
   }
   async function refreshServerState(){
     if(!window.__ncAccount)return;
+    try{loadAccountState();}catch(_){}
     try{
       const me=await sj('/api/v1/me');
       if(me.ok&&me.j&&me.j.data)window.__ncEnts=me.j.data.entitlements||[];

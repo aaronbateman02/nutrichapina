@@ -296,8 +296,8 @@ base.describe('negative journeys', () => {
     await page.locator('#login-form input[type="password"]').fill(PW);
     await page.locator('#login-form button[type="submit"]').click();
     await page.waitForFunction(() => !!(window as unknown as { __ncAccount?: unknown }).__ncAccount, null, { timeout: 20000 });
-    await page.getByRole('button', { name: /groceries|compras/i }).first().click();
     await page.route('**/api/v1/me/groceries*', (route) => route.abort());
+    await gotoRoute(page, /groceries|compras/i);
     await page.locator('[data-action="srv-segment"]').nth(1).click();
     await expect(page.getByText(/Could not load|no se pudo/i).first()).toBeVisible();
     await expect(page.locator('[data-action="srv-groceries-retry"]').first()).toBeVisible();
