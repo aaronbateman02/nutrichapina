@@ -95,7 +95,7 @@ test.describe('dietitian journey', () => {
     await expectStaffAuthed(page);
     // live overview counts are links into the queues
     await page.locator('[data-action="ov-goto"][data-to="clients"]').click();
-    await expect(page.getByText(T('Your clients|Customers', 'clientes')).first()).toBeVisible();
+    await expect(page.getByText(/Your clients|Tus clientes|clientes/i).first()).toBeVisible();
     // open the test customer, review intake
     await page.locator('#client-search').fill(customer);
     await page.locator(`[data-action="client"]`).first().click();
@@ -147,6 +147,8 @@ test.describe('dietitian journey', () => {
     // today's/upcoming queues lead the schedule page
     await gotoRoute(page, /Consultations|Consultas/i);
     await expect(page.getByText(T('Today|Upcoming', 'Hoy|Próxim')).first()).toBeVisible();
+    // the booked fixture appointment must be listed before opening it
+    await expect(page.locator('[data-action="sched-appt"]').first()).toBeVisible({ timeout: 30000 });
     // open the fixture appointment
     await page.locator('[data-action="sched-appt"]').first().click();
     await expect(page.locator('.drawer, [role="dialog"]').first()).toBeVisible();

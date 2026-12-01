@@ -77,8 +77,8 @@ test.describe('customer journey', () => {
     await page.locator('[data-action="ob-finish"]').click();
     await expect(page.getByText(/welcome|bienvenid/i).first()).toBeVisible();
 
-    // empty plan state is honest, never fictional
-    await expect(page.getByText(T('No meal plan', 'Sin plan|no asignado')).first()).toBeVisible();
+    // empty plan state is honest, never fictional (overview when unassigned)
+    await expect(page.getByText(/Explore available programs|View programs|contact your dietitian|Explora|Ver programas|nutricionista/i).first()).toBeVisible();
     await expect(page.getByText(/Marisol/).first()).toHaveCount(0);
 
     // 6-8. select the 28-day program + mock purchase + entitlement
