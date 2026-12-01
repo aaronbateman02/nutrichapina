@@ -217,7 +217,7 @@ describe('M6.5 full-program groceries', () => {
     // invented version -> 422, version column untouched
     expect((await c2.put('/api/v1/me/intake').send({ consent_version: 'v9-final', completed: true })).status).toBe(422);
     const stored = await c2.get('/api/v1/me/intake');
-    expect(stored.body.data.consent_version).toBe('');
+    expect(stored.body.data).toBeNull();
     // partial saves still work without consent
     expect((await c2.put('/api/v1/me/intake').send({ goals: ['steady energy'] })).status).toBe(200);
     // approved staging draft -> 200 + exactly one auditable consent event
