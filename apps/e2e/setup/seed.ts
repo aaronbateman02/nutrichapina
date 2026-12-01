@@ -75,6 +75,22 @@ export async function seedCatalog(base: string, dbUrl: string, admin: { email: s
   await d.req(base, `/api/v1/staff/recipes/revisions/${recipeRevisionId}/submit`, 'POST', {});
   await d.req(base, `/api/v1/staff/recipes/revisions/${recipeRevisionId}/approve`, 'POST', { allergens_reviewed: true });
   await d.req(base, `/api/v1/staff/recipes/revisions/${recipeRevisionId}/publish`, 'POST', {});
+  // second published recipe so meal-substitution journeys have an approved alternative
+  const rc2 = await d.req(base, '/api/v1/staff/recipes', 'POST', {
+    slug: slug + '-alt',
+    title_en: `E2E ${RUN_ID} Bowl Alt`,
+    title_es: `Tazón E2E ${RUN_ID} Alt`,
+    description_en: 'seeded e2e alternative',
+    description_es: 'alternativa e2e',
+    steps_en: ['Cook.'],
+    steps_es: ['Cocinar.'],
+    servings: 1,
+    items: [{ ingredient_id: ingredientId, quantity: 400, unit: 'g' }],
+  });
+  const recipeAltId = idOf(rc2, 'revision_id');
+  await d.req(base, `/api/v1/staff/recipes/revisions/${recipeAltId}/submit`, 'POST', {});
+  await d.req(base, `/api/v1/staff/recipes/revisions/${recipeAltId}/approve`, 'POST', { allergens_reviewed: true });
+  await d.req(base, `/api/v1/staff/recipes/revisions/${recipeAltId}/publish`, 'POST', {});
 
   const prog = await a.req(base, '/api/v1/staff/programs', 'POST', { name: `E2E ${RUN_ID} 28-day` });
   const programId = idOf(prog, 'id');
