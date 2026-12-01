@@ -3,7 +3,8 @@
 // verification; every claimed user action happens in the browser.
 import { expect, request as baseRequest } from '@playwright/test';
 import { test, expectCustomerAuthed, customerEmail } from '../helpers/auth';
-import { BASE, tag } from '../helpers/db';
+import { BASE, tag, fileNS } from '../helpers/db';
+const NS = fileNS();
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -23,7 +24,7 @@ test.describe('customer journey', () => {
   test('full journey: register to re-login with persisted records', async ({ browser }) => {
     const ctx = await browser.newContext();
     const page = await ctx.newPage();
-    const email = tag('journey');
+    const email = tag('journey', NS);
     const password = 'Journey-Pass-123';
     const api = await baseRequest.newContext({ baseURL: BASE });
 

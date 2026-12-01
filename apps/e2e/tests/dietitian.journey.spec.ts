@@ -4,7 +4,8 @@
 // Fixtures via API/SQL; every claimed action happens in the browser.
 import { request as baseRequest } from '@playwright/test';
 import { test, expect, expectStaffAuthed } from '../helpers/auth';
-import { BASE, RUN_ID, tag } from '../helpers/db';
+import { BASE, RUN_ID, tag, fileNS } from '../helpers/db';
+const NS = fileNS();
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Client } from 'pg';
@@ -35,10 +36,10 @@ test.describe('dietitian journey', () => {
   let custId = '';
 
   test.beforeAll(async () => {
-    customer = tag('dietclient');
+    customer = tag('dietclient', NS);
     const api = await baseRequest.newContext({ baseURL: BASE });
     const reg = await api.post('/api/v1/auth/register', { data: { email: customer, password: PASSWORD, locale: 'en' } });
-    if (!reg.ok()) throw new Error('fixture register failed');
+    if (!reg.ok() && reg.status() !== 409) throw new Error('fixture register failed: ' + reg.status());
     const c = dbc(); await c.connect();
     try {
       await c.query('UPDATE users SET email_verified_at=now() WHERE email=$1', [customer]);

@@ -16,6 +16,12 @@ export function tag(suffix: string, ns: string = RUN_ID): string {
   return `e2e.${ns}.${suffix}@example.test`;
 }
 
+/** Unique namespace per spec-file load (parallel workers/projects never share
+ * users). Keeps the run prefix so run-scoped cleanup still matches. */
+export function fileNS(): string {
+  return `${RUN_ID}.${Math.random().toString(36).slice(2, 8)}`;
+}
+
 function db(): Client {
   const url = process.env.E2E_DB_URL;
   if (!url) throw new Error('E2E_DB_URL is required (isolated test database connection)');

@@ -2,12 +2,12 @@
 // customer-owned table in an isolated sub-scope, runs cleanScope, and
 // asserts zero leftovers. Rerun-safe. Never touches other tests' rows.
 import { test, expect, request as baseRequest } from '@playwright/test';
-import { BASE, RUN_ID, tag, cleanScope, scopeRowCount, assertTestDatabase } from '../helpers/db';
+import { BASE, RUN_ID, tag, fileNS, cleanScope, scopeRowCount, assertTestDatabase } from '../helpers/db';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Client } from 'pg';
 
-const ISO = `${RUN_ID}.iso`;
+const ISO = fileNS();
 const PW = 'Iso-Pass-123';
 
 function dbc(): Client {

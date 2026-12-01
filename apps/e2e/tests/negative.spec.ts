@@ -2,7 +2,8 @@
 // syntax throughout ({ data: payload }); every test authenticates explicitly
 // in a fresh context; assertions hit UI state and backend results.
 import { test as base, expect, request as baseRequest } from '@playwright/test';
-import { BASE, RUN_ID, tag } from '../helpers/db';
+import { BASE, RUN_ID, tag, fileNS } from '../helpers/db';
+const NS = fileNS();
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Client } from 'pg';
@@ -35,7 +36,7 @@ async function registerVerified(email: string, password: string): Promise<void> 
 
 base.describe('negative journeys', () => {
   base('customer without a plan sees honest empty states', async ({ browser }) => {
-    const email = tag('noplan');
+    const email = tag('noplan', NS);
     await registerVerified(email, PW);
     // onboard so the dashboard (not the onboarding flow) renders the empty plan
     const api = await baseRequest.newContext({ baseURL: BASE });
@@ -55,7 +56,7 @@ base.describe('negative journeys', () => {
   });
 
   base('expired program access reads as no plan, never stale meals', async ({ browser, request }) => {
-    const email = tag('expired');
+    const email = tag('expired', NS);
     await registerVerified(email, PW);
     const c = dbc(); await c.connect();
     const u = await c.query<{ id: string }>('SELECT id FROM users WHERE email=$1', [email]);
@@ -92,8 +93,8 @@ base.describe('negative journeys', () => {
   });
 
   base('customer-to-customer isolation', async ({ browser }) => {
-    const aEmail = tag('isoA');
-    const bEmail = tag('isoB');
+    const aEmail = tag('isoA', NS);
+    const bEmail = tag('isoB', NS);
     await registerVerified(aEmail, PW);
     await registerVerified(bEmail, PW);
     // A gets a real plan via the dietitian so B has something to be denied
@@ -134,7 +135,7 @@ base.describe('negative journeys', () => {
     // dietitian cannot read an unassigned customer
     const dietApi = await baseRequest.newContext({ baseURL: BASE });
     await dietApi.post('/api/v1/auth/login', { data: { email: creds().dietEmail, password: creds().password } });
-    const outsider = tag('outsider');
+    const outsider = tag('outsider', NS);
     await registerVerified(outsider, PW);
     const c = dbc(); await c.connect();
     const u = await c.query<{ id: string }>('SELECT id FROM users WHERE email=$1', [outsider]);
@@ -152,7 +153,7 @@ base.describe('negative journeys', () => {
   });
 
   base('invalid and allergy-blocked substitutions are rejected', async () => {
-    const email = tag('swapneg');
+    const email = tag('swapneg', NS);
     await registerVerified(email, PW);
     const c = dbc(); await c.connect();
     const u = await c.query<{ id: string }>('SELECT id FROM users WHERE email=$1', [email]);
@@ -179,7 +180,7 @@ base.describe('negative journeys', () => {
   });
 
   base('insufficient credits block paid booking', async () => {
-    const email = tag('poor');
+    const email = tag('poor', NS);
     await registerVerified(email, PW);
     const api = await baseRequest.newContext({ baseURL: BASE });
     await api.post('/api/v1/auth/login', { data: { email, password: PW } });
@@ -194,8 +195,8 @@ base.describe('negative journeys', () => {
   });
 
   base('concurrent booking grants the slot exactly once', async () => {
-    const e1 = tag('race1');
-    const e2 = tag('race2');
+    const e1 = tag('race1', NS);
+    const e2 = tag('race2', NS);
     await registerVerified(e1, PW);
     await registerVerified(e2, PW);
     const a1 = await baseRequest.newContext({ baseURL: BASE });
@@ -217,7 +218,7 @@ base.describe('negative journeys', () => {
   });
 
   base('duplicate mock payment events cannot double-grant', async () => {
-    const email = tag('duppay');
+    const email = tag('duppay', NS);
     await registerVerified(email, PW);
     const api = await baseRequest.newContext({ baseURL: BASE });
     await api.post('/api/v1/auth/login', { data: { email, password: PW } });
@@ -243,7 +244,7 @@ base.describe('negative journeys', () => {
   });
 
   base('logout invalidates the session; expired sessions return to login', async ({ browser }) => {
-    const email = tag('sess');
+    const email = tag('sess', NS);
     await registerVerified(email, PW);
     const ctx = await browser.newContext({ baseURL: BASE });
     const page = await ctx.newPage();
@@ -253,7 +254,7 @@ base.describe('negative journeys', () => {
     await page.locator('#login-form button[type="submit"]').click();
     await expect(page.locator('#login-form')).toHaveCount(0);
     await page.locator('[data-action="go-logout"]').click();
-    await expect(page.locator('#login-form').first()).toBeVisible();
+    await expect(page.locator('[data-action="go-login"]').first()).toBeVisible();
     // same browser context: the session is revoked server-side
     const me = await page.request.get('/api/v1/me');
     expect(me.status()).toBe(401);
@@ -261,7 +262,7 @@ base.describe('negative journeys', () => {
   });
 
   base('failed grocery requests show an error with retry, never stale zeros', async ({ browser }) => {
-    const email = tag('grocerr');
+    const email = tag('grocerr', NS);
     await registerVerified(email, PW);
     const c = dbc(); await c.connect();
     const u = await c.query<{ id: string }>('SELECT id FROM users WHERE email=$1', [email]);
@@ -294,7 +295,7 @@ base.describe('negative journeys', () => {
   });
 
   base('empty messaging inbox is a loaded-empty state, not a fetch loop', async ({ browser }) => {
-    const email = tag('emptybox');
+    const email = tag('emptybox', NS);
     await registerVerified(email, PW);
     const ctx = await browser.newContext({ baseURL: BASE });
     const page = await ctx.newPage();
@@ -316,7 +317,7 @@ base.describe('negative journeys', () => {
   base('mobile account controls work at 320px', async ({ browser }) => {
     const project = base.info().project.name;
     base.skip(project !== 'mobile-en', 'mobile viewport project only');
-    const email = tag('mobile');
+    const email = tag('mobile', NS);
     await registerVerified(email, PW);
     const ctx = await browser.newContext({ baseURL: BASE, viewport: { width: 320, height: 640 } });
     const page = await ctx.newPage();
@@ -329,7 +330,7 @@ base.describe('negative journeys', () => {
     await page.locator('#login-form button[type="submit"]').click();
     await expect(page.locator('[data-action="go-logout"]').first()).toBeVisible();
     await page.locator('[data-action="go-logout"]').click();
-    await expect(page.locator('#login-form').first()).toBeVisible();
+    await expect(page.locator('[data-action="go-login"]').first()).toBeVisible();
     await ctx.close();
   });
 });
