@@ -20,8 +20,8 @@ export JWT_SECRET="test-secret-min-32-chars-xxxxxxxx"
 export COOKIE_SECURE=false
 export ALLOW_DEBUG_OUTBOX=true
 export ALLOW_MOCK_BILLING=true
-echo "=== API suite (gate) ==="
-npx vitest run --pool=forks --minWorkers=1 --maxWorkers=1 --reporter=basic 2>&1 | tail -5
+echo "=== API suite (gate; full log: /tmp/api-suite.log) ==="
+npx vitest run --pool=forks --minWorkers=1 --maxWorkers=1 --reporter=basic 2>&1 | tee /tmp/api-suite.log | tail -5
 echo "=== build + migrate + recreate ==="
 bash /tmp/staging-build.sh
 bash /tmp/staging-recreate.sh
