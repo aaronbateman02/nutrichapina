@@ -45,6 +45,7 @@ async function main(): Promise<void> {
   try {
     const r = await check.query('SELECT id FROM users WHERE email=$1', [probeEmail]);
     if (r.rowCount !== 1) throw new Error('app/DB mismatch: probe user registered via app is not visible to E2E_DB_URL');
+    await check.query('DELETE FROM audit_events WHERE actor_id IN (SELECT id FROM users WHERE email=$1)', [probeEmail]);
     await check.query('DELETE FROM users WHERE email=$1', [probeEmail]);
   } finally {
     await check.end();
