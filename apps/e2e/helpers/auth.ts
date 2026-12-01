@@ -30,7 +30,16 @@ export async function expectStaffAuthed(page: Page): Promise<void> {
 export async function gotoRoute(page: Page, name: string | RegExp): Promise<void> {
   const ham = page.locator(".hamburger");
   try {
-    if (await ham.isVisible({ timeout: 1500 })) await ham.click();
+    if (await ham.isVisible({ timeout: 1500 })) {
+      // open the drawer nav and prove it opened: a click that lands on a
+      // repainted (detached) node is a silent no-op leaving nav off-canvas
+      await ham.click();
+      const opened = await page.locator('#sidebar.open, .sidebar.open').waitFor({ state: 'visible', timeout: 3000 }).then(() => true).catch(() => false);
+      if (!opened) {
+        await ham.click();
+        await page.locator('#sidebar.open, .sidebar.open').waitFor({ state: 'visible', timeout: 5000 }).catch(() => undefined);
+      }
+    }
   } catch (e) { /* desktop: no hamburger */ }
   await page.getByRole("button", { name }).first().click();
 }

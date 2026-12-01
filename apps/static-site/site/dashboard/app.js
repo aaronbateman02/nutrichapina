@@ -421,7 +421,7 @@
     try{loadAccountState();}catch(_){}
     try{
       const me=await sj('/api/v1/me');
-      if(me.ok&&me.j&&me.j.data)window.__ncEnts=me.j.data.entitlements||[];
+      if(me.ok&&me.j&&me.j.data){window.__ncEnts=me.j.data.entitlements||[];window.__ncHousehold=me.j.data.household||window.__ncHousehold||null;}
       const iq=await sj('/api/v1/me/intake');
       window.__ncIntake=(iq.ok&&iq.j&&iq.j.data)||null;
       const pq=await sj('/api/v1/me/progress');
@@ -498,7 +498,8 @@
       const r1=await sj('/api/v1/me/intake',{method:'PUT',body:JSON.stringify(p.intake)});
       const r2=await sj('/api/v1/me/household',{method:'PUT',body:JSON.stringify(p.household)});
       if(r1.ok){try{const q=await sj('/api/v1/me/intake');if(q.ok&&q.j)window.__ncIntake=q.j.data||window.__ncIntake;}catch(_){}}
-      void r2;
+      if(r2.ok){try{const m=await sj('/api/v1/me');if(m.ok&&m.j)window.__ncHousehold=m.j.data.household||window.__ncHousehold;}catch(_){}}
+      void r1;void r2;
     }catch(_){}
   }
   function persistObDraft(){try{if(!window.__ncAccount||!window.__ncIntakeDraft)return;clearTimeout(obSaveTimer);obSaveTimer=setTimeout(()=>{pushObDraft();},1200);}catch(_){}}
@@ -510,7 +511,7 @@
   function syncObInputs(){try{if(state.route!=='onboarding')return;const d=obDraft();let touched=false;for(const id in OB_FIELDS){const el=document.getElementById(id);if(!el)continue;const v=el.type==='checkbox'?!!el.checked:el.value;if(d[OB_FIELDS[id]]!==v){d[OB_FIELDS[id]]=v;touched=true;}}const cb=document.getElementById('ob-consent');if(cb&&d.consent!==!!cb.checked){d.consent=!!cb.checked;touched=true;}if(touched)persistObDraft();}catch(_){}}
   function obDraft(){
     if(!window.__ncIntakeDraft){
-      const h=(window.__ncPlan&&window.__ncPlan.household)||{};
+      const h=window.__ncHousehold||(window.__ncPlan&&window.__ncPlan.household)||{};
       const it=window.__ncIntake||{};
       const arr=v=>Array.isArray(v)?v.join(', '):'';
       window.__ncIntakeDraft={goals:it.goals||[],cultural:it.cultural_prefs||'',likes:arr(it.food_likes),dislikes:arr(it.food_dislikes),allergies:arr(it.allergies),sharedMeals:it.shared_meals||'',picky:it.picky_eaters||'',mealPrep:it.meal_prep||'',consent:!!it.consent_version,household:String(h.household_size||''),time:String(h.cooking_minutes||''),skill:h.skill||'',store:h.store||'',cadence:h.delivery_cadence||'',budget:h.budget_minor!=null?String(Math.round(h.budget_minor/100)):''};
