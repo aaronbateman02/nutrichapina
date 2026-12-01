@@ -198,8 +198,13 @@ test.describe('customer journey', () => {
     await page.locator('#con-find, [data-action="con-find"]').first().click();
     const slotBtn = page.locator('[data-action="con-book"]').first();
     await expect(slotBtn).toBeVisible({ timeout: 20000 });
+    // order the read after the booking commit: the confirmation toast only
+    // fires post-POST, and the generic /Upcoming/ text is always present
+    // (asserting on it alone lets the credit read win the race)
+    const booked = page.waitForResponse(/\/api\/v1\/me\/consultations\/appointments$/, { timeout: 20000 }).catch(() => undefined);
     await slotBtn.click();
-    await expect(page.getByText(T('Reserved|Upcoming|Reserv', 'Reserv|Próxim')).first()).toBeVisible();
+    await booked;
+    await expect(page.getByText(/see you then|nos vemos/i).first()).toBeVisible();
     const balAfter = await api.get('/api/v1/me/consultations/credits');
     const bal = ((await balAfter.json()) as { data: { balance: { available: number; held: number } } }).data.balance;
     expect(bal.held).toBe(1);
