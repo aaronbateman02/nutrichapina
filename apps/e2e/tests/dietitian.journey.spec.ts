@@ -150,10 +150,13 @@ test.describe('dietitian journey', () => {
     // today's/upcoming queues lead the schedule page
     await gotoRoute(page, /Consultations|Consultas/i);
     await expect(page.getByText(T('Today|Upcoming', 'Hoy|Próxim')).first()).toBeVisible();
-    // the booked fixture appointment must be listed before opening it
-    await expect(page.locator('[data-action="sched-appt"]').first()).toBeVisible({ timeout: 30000 });
+    // the booked fixture appointment must be listed before opening it.
+    // Target this fixture's customer explicitly: the shared dietitian may
+    // also see other in-scope customers' appointments (same run scope).
+    const apptRow = page.locator('tr', { hasText: customer });
+    await expect(apptRow.locator('[data-action="sched-appt"]').first()).toBeVisible({ timeout: 30000 });
     // open the fixture appointment
-    await page.locator('[data-action="sched-appt"]').first().click();
+    await apptRow.locator('[data-action="sched-appt"]').first().click();
     await expect(page.locator('.drawer, [role="dialog"]').first()).toBeVisible();
     await expect(page.getByText(customer).first()).toBeVisible();
     // complete the visit, waiting for the drawer to repaint on the new
