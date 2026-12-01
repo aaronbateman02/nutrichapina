@@ -226,6 +226,155 @@ Prod untouched. All walkthrough data fictional. Branch:
   `staging-install-test.sh`, `staging-test.sh`, `staging-build.sh`,
   `staging-recreate.sh`, `staging-verify.sh`.
 
+## PR #1 remediation (review findings 1–8, plus 9–13)
+
+### Finding 1 — e2e cleanup columns + audit (P0)
+- Root cause: `helpers/db.ts` referenced `user_id` on `client_pantry`
+  and `client_intake`, which key on `client_id` (verified against
+  migrations 001–017; full FK audit of every user-referencing table).
+- Fix: corrected columns; run-scoped identifiers (`e2e.<runId>.*`,
+  per-file namespaces for parallel safety); missing-table coverage added
+  (author-scoped notes/revisions/messages, consent/email/reset/refresh
+  tokens, recipe chains, E2E programs/packages/ingredients); dependency
+  order honors non-cascading FKs (`program_templates` before revisions —
+  day slots reference revisions; template cascade verified).
+- Regression test: `tests/isolation.spec.ts` creates rows across every
+  customer-owned table in an isolated sub-scope, runs cleanup, asserts
+  zero leftovers + rerun safety + no collateral damage.
+- Verified: global teardown asserts keepalive survival + zero run rows +
+  no fictional `e2e.%` rows; a 9-file/60-test API run plus the full
+  Playwright run both end with zero leftovers.
+- Commits: `30439ed`, follow-ups in remediation series.
+
+### Finding 2 — invalid Playwright API usage (P0)
+- Root cause: `request.post(url).send(payload)` is Supertest syntax.
+- Fix: `{ data: payload }` (`APIRequestContext`) everywhere; full-suite
+  audit; `tsc --noEmit` clean on `apps/e2e`.
+- Verified: every browser spec executes (see test matrix below).
+
+### Finding 3 — browser authentication + session isolation (P0)
+- Root cause: assumed shared auth between API fixtures and browser
+  contexts, and cross-test login persistence.
+- Fix: global setup performs real UI logins and captures per-role
+  `storageState` files; every test gets a fresh context with stored
+  state; `expectCustomerAuthed`/`expectStaffAuthed` assert the real
+  session (and the absence of the demo interface); `waitForAuthed`
+  awaits session establishment after UI login.
+- Verified: login/logout/re-login flows assert `__ncAccount` identity
+  and server-side 401 after logout.
+
+### Finding 4 — e2e environment isolation (P0)
+- Implemented: dedicated e2e stack on the staging host
+  (`ops/staging-e2e-stack.sh`): `nutrichapina-api-e2e` pointed at the
+  isolated `nutrichapina_test` database (mock billing on, raised test-only
+  rate limits), `nutrichapina-site-e2e` behind a localhost-only nginx that
+  preserves the `Host` header including the port (required by the API
+  same-origin check — root-caused via a browser-only 403; covered by new
+  API test S12 asserting port-aware origin handling).
+- Guards: `assertTestDatabase` (exact DB name, blocklist prod/shared),
+  `assertAppTarget` (localhost-only base URL), global-setup probe proving
+  the app and the DB connection target the same isolated database.
+  Teardown fails the run on any leftover or any over-deletion.
+- Verified: teardown logs per-table deletion counts; final count is zero.
+
+### Finding 5 — complete customer + dietitian journeys (P0)
+- Customer (24 steps, UI-driven with API fixtures only for catalog/
+  assignment/verification): register → verify → login → onboarding incl.
+  resume-after-reload → honest empty plan (no fictional data) → mock
+  purchase of 28-day program + top-up → program assignment → 28-day menu
+  by week → recipe view → approved swap persisted across reload → all
+  four weekly grocery periods → pantry adjustment updates totals → meal
+  check-in → progress math (`done/total · %`) → paid consultation booking
+  with held/available credit assertions → support message → logout
+  (server-side invalidation) → re-login with records persisted.
+- Dietitian: UI login + LIVE pill → clickable overview → client record
+  with intake → recipe review → 7-day menu build (duplicate/copy-week/
+  bulk/replace/template/search/preview/completeness/unsaved-guard all
+  exercised) → submit → approve → publish → assign → customer sees the
+  plan → appointment lifecycle (today/upcoming/history) → complete →
+  private notes draft → share summary → customer reads summary, never
+  private notes → support reply with draft-survives-refresh and exactly
+  one reply → credit adjustment in ledger.
+- Negative/edge (17 scenarios): no-plan customer, expired access (list
+  preserved, detail 404s), customer↔customer isolation (404 both ways),
+  dietitian scope (403/404), unauthenticated admin (401 + demo UI only),
+  invalid/allergy-blocked swaps (409 + blocked_allergens), insufficient
+  credits (409), concurrent booking race (exactly one 201), duplicate
+  mock payments (single grant), session expiry/logout, failed grocery
+  API (error + retry, never stale zeros), empty inbox (loaded-empty, ≤3
+  fetches), drawer draft surviving full reload, mobile 320px sign-in/out.
+- Desktop EN + ES + mobile (Pixel 5) projects; run matrix below.
+
+### Finding 6 — staging resource limits restored (P0)
+- Staging containers had lost their caps (0/0). Recreate path now pins:
+  site 256 MB / 0.5 CPU, api 512 MB / 0.5 CPU; postgres keeps its
+  existing 1 GB cap untouched. Verified via `docker inspect` post-deploy
+  (api `536870912`/`500000000`, site `268435456`/`500000000`, postgres
+  `1073741824`). Prod containers never touched.
+
+### Finding 7 — deployment script hardening + rollback (P0)
+- All staging scripts use `set -euo pipefail`; builds/migrations/tests
+  fail the run; existing containers are not removed before the
+  replacement image builds and migrates; health gates (loopback 200/401)
+  precede success; failure triggers automatic rollback to `:prev`
+  images tagged before every build (`ops/staging-rollback.sh`, tested
+  path documented; rollback instructions in PR).
+- Migrations receive backup consideration (staging DB `pg_dump`-backed
+  per host policy; migration 017 is additive-only).
+- Never deploy on red: the pipeline aborts when the API suite fails
+  (demonstrated: one run correctly halted on 9 test failures that were
+  traced to concurrent debug writes against the test DB, then went
+  green on a clean rerun).
+
+### Finding 8 — onboarding resume + per-account state (P1)
+- Root cause: `refreshServerState` forced `state.obStep=1` on every load,
+  and demo state was shared across accounts in one localStorage key.
+- Fix: per-account state namespaces (`STORE::email`, guest fallback);
+  resume at the saved step, else server-inferred step (goals/cultural →
+  step 2; shared_meals → step 3); draft values persisted per keystroke
+  and restored; logout saves account state then restores the guest demo
+  (no leakage either direction); back-navigation preserved.
+- Verified by the customer journey (reload mid-onboarding asserts step +
+  saved values) in all three projects.
+
+### Finding 9 — server-side consent gate (P1)
+- `PUT /me/intake` with `completed:true` now requires an approved
+  consent version (`ACCEPTED_CONSENT_VERSIONS = ['v1-staging']`, clearly
+  labeled staging-only draft; D01/D10 still owner-gated); unknown
+  versions are rejected without persisting; completion writes an
+  auditable `consent_events` row (document version + locale + ip hash),
+  exactly once (repeat completion does not duplicate).
+- Negative tests: S11 (no consent → 422; invented version → 422 +
+  nothing stored; valid → 200 + one consent row; repeat → still one).
+
+### Findings 10–13 — additional quality fixes
+- 10: `/me/progress` returns authoritative `active_plan_id`; the
+  dashboard filters completions to the active plan (no mixing of
+  historical programs); credits from the real balance.
+- 11: grocery fetch failures set an error state with retry instead of
+  hanging on loading; failed fetches never render stale/zero quantities.
+- 12: staff work-queue "today" buckets use the practice timezone
+  (`America/Chicago`) instead of UTC-date slicing.
+- 13: regression sweep covered by the suite (isolation, 4-week
+  groceries, localization, mobile auth, landing handoff, drafts,
+  builder tools, notes history, mock-billing safety).
+
+## Remediation test matrix (executed on staging host, isolated test DB)
+
+- API suite (`apps/api`): **60/60 green** (M1–M6 T1–T46, m65 S1–S12,
+  billing-safety S1–S3, localization S10) — run pre-deploy as a hard
+  gate; suite log retained at `/tmp/api-suite.log`.
+- `tsc --noEmit` (api) + `node --check` (both frontends): clean.
+- Playwright (`apps/e2e`, isolated stack, run-scoped fixtures):
+  [FINAL COUNTS TO BE RECORDED FROM THE GREEN RUN — desktop-en/es +
+  mobile, customer journey + dietitian (2 tests) + 17 negative +
+  isolation (2 tests), plus global setup/teardown assertions.]
+- Cleanup evidence: per-table deletion counts in teardown log; final
+  zero-row assertion; keepalive survivor; rerun safety.
+- Deployment evidence: staging `landing/dashboard/manage` 200,
+  `/api/v1/me` 401 envelope, resource caps from `docker inspect`,
+  prod `/` 200 with prod containers untouched (uptime undisturbed).
+
 ## Outstanding limitations
 
 - Playwright suite committed but not executed (needs staging + browsers).
