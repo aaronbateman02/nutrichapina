@@ -6,6 +6,8 @@
   'use strict';
   const STORE = 'nutri-chapina-portal-demo-v1';
   const LANGUAGE_STORE = 'nutriChapinaLanguage';
+  const storeKey=()=>STORE+'::'+(window.__ncAccount&&window.__ncAccount.email?String(window.__ncAccount.email).toLowerCase():'guest');
+  function readState(key){try{return JSON.parse(localStorage.getItem(key)||'{}')||{}}catch(_){return{}}}
   const DAY_KEYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
   const SLOT_KEYS = ['breakfast','lunch','dinner'];
   const ingredients = {
@@ -161,7 +163,7 @@
     conCredits:'Créditos de consulta',conAvail:'disponibles',conHeld:'reservados',conUsed:'usados',conIntroOk:'Presentación gratuita de 15 min disponible',conIntroUsed:'Presentación ya utilizada',conBook:'Agendar una consulta',conKind:'Tipo',conPaid:'Consulta pagada',conIntroFree:'Presentación gratuita (15 min)',conDur:'Duración',conProv:'Nutricionista',conFrom:'Desde',conTo:'Hasta',conFind:'Buscar horarios',conSlots:'Horarios disponibles',conNoSlots:'Sin horarios en este rango — prueba otras fechas.',conReserve:'Reservar',conNeed:'créditos',conAfter:'restantes tras reservar',conUpcoming:'Próximas',conHistory:'Historial',conCancel:'Cancelar',conResched:'Cambiar hora…',conPickNew:'Elige una nueva hora para',conPickCancel:'Mantener hora actual',conNone:'Aún no hay citas.',conNotes:'Mensajes',conLocal:'Horarios en tu hora local.',conBooked:'¡Reservada — nos vemos pronto!',conCancelled:'Cancelada — créditos liberados.',conMoved:'Cambiada a la nueva hora.',conNoCredits:'Créditos insuficientes para esa duración.',conTopup:'¿Necesitas más tiempo? Agrega créditos en Mis servicios.',conMin:'min',stRequested:'Solicitada',stConfirmed:'Confirmada',stCompleted:'Completada',stCanceled:'Cancelada',stNoShow:'No asistió',conPast:'Anteriores',messages:'Mensajes',msgTitle:'Mensajes con tu equipo.',msgSub:'La ayuda con el producto es una conversación. Las preguntas de nutrición reciben una respuesta cuidadosa — los temas profundos van en consulta.',msgNew:'Nuevo mensaje',msgTopic:'Tema',msgBody:'Mensaje',msgSend:'Enviar',msgSupport:'Soporte del producto',msgQuestion:'Pregunta de nutrición',msgOpen:'Abierto',msgAnswered:'Respondido',msgClosed:'Cerrado',msgNeedsCon:'Requiere consulta',msgReply:'Responder',msgBack:'Todos los mensajes',msgNoThreads:'Aún no hay mensajes.',msgQNote:'Las preguntas se envían y esperan: la nutricionista responde una vez o te deriva a consulta. Así el consejo sigue siendo personal y seguro — aquí no hay chat abierto.',msgQBlocked:'Las respuestas están cerradas en preguntas. Agenda una consulta para continuar.',msgBookCta:'Agendar consulta',msgSummary:'Resumen de visita',msgGoals:'Metas de seguimiento',msgViewSummary:'Ver resumen',msgNoSummary:'Aún no hay resumen compartido.',msgSent:'Mensaje enviado.',msgThreadOpened:'Mensaje enviado — te responderemos aquí.',
   };
   const initial = () => ({mode:'guided',route:'overview',obStep:1,day:0,cadence:'weekly',segment:0,meals:JSON.parse(JSON.stringify(defaultMeals)),done:{},pantry:['oliveoil'],checked:{},requests:[],mood:{},household:3,cookingTime:'30',complexity:'comfortable',budget:120,store:'other',sidebarOpen:false});
-  let loaded={}; try { loaded=JSON.parse(localStorage.getItem(STORE)||'{}')||{}; } catch(_){}
+  let loaded=readState(storeKey()); try { if(!window.__ncAccount&&Object.keys(loaded).length===0){loaded=Object.assign(readState(STORE),loaded);} } catch(_){}
   let state=Object.assign(initial(),loaded);
   state.meals=Array.isArray(state.meals)&&state.meals.length===7?state.meals:JSON.parse(JSON.stringify(defaultMeals));
   state.done=state.done||{};state.pantry=Array.isArray(state.pantry)?state.pantry:[];state.checked=state.checked||{};
@@ -195,7 +197,7 @@
     };
     return `<svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]||paths.leaf}</svg>`;
   };
-  const save=()=>{try{const copy={...state};delete copy.sidebarOpen;localStorage.setItem(STORE,JSON.stringify(copy));}catch(_){}};
+  const save=()=>{try{const copy={...state};delete copy.sidebarOpen;localStorage.setItem(storeKey(),JSON.stringify(copy));}catch(_){}};
   const recipeName=id=>pick(recipes[id]?.en||'',recipes[id]?.es||'');
   const mealCount=()=>Object.values(state.done).filter(Boolean).length;
   const credits=()=>state.mode==='guided'?3:0;
@@ -320,11 +322,11 @@
     if(action==='credits-info'){modal={type:'credits'};render();return;}
     if(action==='close-modal'){modal=null;render();return;}
     if(action==='go-login'){state.route='login';modal=null;save();render();return;}
-    if(action==='go-logout'){try{await sj('/api/v1/auth/logout',{method:'POST'})}catch(e){}window.__ncAccount=null;window.__ncPlan=null;window.__ncIntake=null;window.__ncIntakeDraft=null;window.__ncPending=null;window.__ncGroceries=null;ncClearAll();state.route='overview';save();render();return;}
+    if(action==='go-logout'){try{save();try{await sj('/api/v1/auth/logout',{method:'POST'})}catch(e){}window.__ncAccount=null;window.__ncPlan=null;window.__ncIntake=null;window.__ncIntakeDraft=null;window.__ncPending=null;window.__ncGroceries=null;ncClearAll();const keep=readState(storeKey());state=Object.assign(initial(),keep);state.route='overview';state.obStep=1;window.__ncIntakeDraft=null;delete state.obDraftVals;save();render();return;}catch(e){try{render()}catch(_){}return;}}
     if(action==='go-register'){state.route='register';modal=null;save();render();return;}
     if(action==='go-verify'){state.route='verify';modal=null;save();render();return;}
     if(action==='go-forgot'){state.route='forgot';modal=null;save();render();return;}
-    if(action==='ob-goal'){const d=obDraft();const v=el.dataset.val;const ci=document.getElementById('ob-cultural');if(ci)d.cultural=ci.value;const ix=d.goals.indexOf(v);if(ix>=0)d.goals.splice(ix,1);else d.goals.push(v);render();return;}
+    if(action==='ob-goal'){const d=obDraft();const v=el.dataset.val;const ci=document.getElementById('ob-cultural');if(ci)d.cultural=ci.value;const ix=d.goals.indexOf(v);if(ix>=0)d.goals.splice(ix,1);else d.goals.push(v);persistObDraft();render();return;}
     if(action==='ob-next'){const st=Number(el.dataset.step)||1;const d=obDraft();
       if(st===1){const ci=document.getElementById('ob-cultural');d.cultural=ci?ci.value:'';}
       if(st===2){const gv=id=>{const n=document.getElementById(id);return n?n.value:''};d.household=gv('ob-household');d.time=gv('ob-time');d.skill=gv('ob-skill');d.store=gv('ob-store');d.cadence=gv('ob-cadence');d.budget=gv('ob-budget');d.sharedMeals=gv('ob-shared');}
@@ -332,7 +334,7 @@
       if(st===1){const r1=await sj('/api/v1/me/intake',{method:'PUT',body:JSON.stringify({goals:d.goals,cultural_prefs:d.cultural})});if(!r1.ok)throw 0;}
       if(st===2){const hhBody={household_size:Math.max(1,Math.min(20,Number(d.household)||3)),shared_dinner:true,cooking_minutes:[15,30,45,60].includes(Number(d.time))?Number(d.time):30,skill:['beginner','comfortable','advanced'].includes(d.skill)?d.skill:'comfortable',budget_minor:d.budget===''?(window.__ncPlan&&window.__ncPlan.household?window.__ncPlan.household.budget_minor:null):Math.max(0,Math.min(500000,Math.round(Number(d.budget)*100))),store:String(d.store||'other').slice(0,64),delivery_cadence:['weekly','three','daily'].includes(d.cadence)?d.cadence:'weekly'};const r2=await sj('/api/v1/me/household',{method:'PUT',body:JSON.stringify(hhBody)});const r3=await sj('/api/v1/me/intake',{method:'PUT',body:JSON.stringify({shared_meals:d.sharedMeals})});if(!r2.ok||!r3.ok)throw 0;}
       }catch(e){toast(pick('Could not save. Try again.','No se pudo guardar. Inténtalo de nuevo.'));return;}
-      state.obStep=Math.min(3,st+1);save();render();return;}
+      state.obStep=Math.min(3,st+1);persistObDraft();save();render();return;}
     if(action==='ob-back'){state.obStep=Math.max(1,(state.obStep||2)-1);save();render();return;}
     if(action==='ob-finish'){const d=obDraft();const gv=id=>{const n=document.getElementById(id);return n?n.value:''};
       d.likes=gv('ob-likes');d.dislikes=gv('ob-dislikes');d.allergies=gv('ob-allergies');d.picky=gv('ob-picky');d.mealPrep=gv('ob-mealprep');{const cb=document.getElementById('ob-consent');d.consent=!!(cb&&cb.checked);}if(!d.consent){toast(t('obNeedConsent'));return;}
@@ -340,7 +342,7 @@
       try{
         const hh=await sj('/api/v1/me/household',{method:'PUT',body:JSON.stringify({household_size:Math.max(1,Math.min(20,Number(d.household)||3)),shared_dinner:true,cooking_minutes:Math.max(0,Math.min(240,Number(d.time)||30)),skill:['beginner','comfortable','advanced'].includes(d.skill)?d.skill:'comfortable',budget_minor:d.budget===''?(window.__ncPlan&&window.__ncPlan.household?window.__ncPlan.household.budget_minor:null):Math.max(0,Math.min(500000,Math.round(Number(d.budget)*100))),store:String(d.store||'other').slice(0,64),delivery_cadence:['weekly','three','daily'].includes(d.cadence)?d.cadence:'weekly'})});
         const it=await sj('/api/v1/me/intake',{method:'PUT',body:JSON.stringify({goals:d.goals,cultural_prefs:d.cultural,food_likes:csv(d.likes),food_dislikes:csv(d.dislikes),allergies:csv(d.allergies),household_notes:'',shared_meals:d.sharedMeals,picky_eaters:d.picky,meal_prep:d.mealPrep,consent_version:'v1-staging',completed:true})});
-        if(hh.ok&&it.ok){window.__ncIntakeDraft=null;state.route='overview';state.obStep=1;await reloadPlan();const r2=await sj('/api/v1/me/intake');window.__ncIntake=(r2.j&&r2.j.data)||null;render();toast(t('obDone'));}
+        if(hh.ok&&it.ok){window.__ncIntakeDraft=null;state.obDraftVals=null;state.route='overview';state.obStep=1;await reloadPlan();const r2=await sj('/api/v1/me/intake');window.__ncIntake=(r2.j&&r2.j.data)||null;render();toast(t('obDone'));}
         else toast(pick('Could not save. Try again.','No se pudo guardar. Inténtalo de nuevo.'));
       }catch(e){toast(pick('Request failed.','La solicitud falló.'))}
       return;}
@@ -350,6 +352,7 @@
     if(action==='srv-swap'){modal={type:'server-swap',day:Number(el.dataset.day),slot:el.dataset.slot};render();return;}
     if(action==='srv-swap-pick'){try{const r=await sj('/api/v1/me/plans/'+window.__ncPlan.plan.id+'/meals/swap',{method:'POST',body:JSON.stringify({day:modal.day,slot:modal.slot,recipe_revision_id:el.dataset.id})});if(r.ok&&r.j){modal=null;await reloadPlan();toast(t('planSwapped'))}else{const det=r.j&&r.j.data&&r.j.data.blocked_allergens;toast(det&&det.length?t('planSwapBlocked'):((r.j&&r.j.error&&r.j.error.message)||'Error'))}}catch(e){toast('Error')}return;}
     if(action==='srv-segment'){state.segment=Number(el.dataset.val);window.__ncGroceries=null;if(!window.__ncAccount)save();render();return;}
+    if(action==='srv-groceries-retry'){window.__ncGroceries=null;render();return;}
     if(action==='srv-cadence'){state.cadence=el.dataset.val;state.segment=0;window.__ncGroceries=null;if(!window.__ncAccount)save();render();return;}
     if(action==='srv-pantry'){try{
       const cur=await sj('/api/v1/me/pantry');const have={};if(cur.ok&&Array.isArray(cur.j.data))cur.j.data.forEach(p=>{have[p.ingredient_id]={ingredient_id:p.ingredient_id,quantity:Number(p.quantity),unit:p.unit}});
@@ -384,7 +387,9 @@
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal){modal=null;render();}});
   document.addEventListener('click',e=>{if(e.target.id==='modal-overlay'){modal=null;render();}});
   document.addEventListener('change',e=>{if(e.target.id==='session-type'){document.getElementById('duration-wrap').hidden=e.target.value!=='paid';}if(e.target.matches('input[data-action="checked-grocery"]')){state.checked[e.target.dataset.id]=e.target.checked;save();}});
-  document.addEventListener('submit',e=>{if(e.target.id==='login-form'){e.preventDefault();const d=new FormData(e.target);sj('/api/v1/auth/login',{method:'POST',body:JSON.stringify({email:String(d.get('email')||'').trim(),password:String(d.get('password')||'')})}).then(async r=>{if(r.ok){ncClearAll();state.route='overview';await probeAccount().then(()=>refreshServerState());toast(t('saved'));}else if(r.j&&r.j.error&&r.j.error.code==='unverified'){state.route='verify';render();toast(t('unverifiedGo'));}else toast((r.j&&r.j.error&&r.j.error.message)||t('authFail'))});return;}
+  document.addEventListener('input',e=>{try{const t=e.target;if(t&&t.id&&(OB_FIELDS[t.id]!==undefined||t.id==='ob-consent'))syncObInputs();}catch(_){}});
+  document.addEventListener('change',e=>{try{const t=e.target;if(t&&t.id&&(OB_FIELDS[t.id]!==undefined||t.id==='ob-consent'))syncObInputs();}catch(_){}});
+  document.addEventListener('submit',e=>{if(e.target.id==='login-form'){e.preventDefault();const d=new FormData(e.target);sj('/api/v1/auth/login',{method:'POST',body:JSON.stringify({email:String(d.get('email')||'').trim(),password:String(d.get('password')||'')})}).then(async r=>{if(r.ok){save();ncClearAll();state.route='overview';await probeAccount().then(()=>{loadAccountState();return refreshServerState();});toast(t('saved'));}else if(r.j&&r.j.error&&r.j.error.code==='unverified'){state.route='verify';render();toast(t('unverifiedGo'));}else toast((r.j&&r.j.error&&r.j.error.message)||t('authFail'))});return;}
   if(e.target.id==='register-form'){e.preventDefault();const d=new FormData(e.target);sj('/api/v1/auth/register',{method:'POST',body:JSON.stringify({email:String(d.get('email')||'').trim(),password:String(d.get('password')||''),locale:lang})}).then(r=>{if(r.ok){state.route='login';render();toast(t('verifyNotice'));}else toast((r.j&&r.j.error&&r.j.error.message)||t('regFail'))});return;}
   if(e.target.id==='verify-form'){e.preventDefault();const d=new FormData(e.target);sj('/api/v1/auth/verify-email',{method:'POST',body:JSON.stringify({token:String(d.get('token')||'').trim()})}).then(r=>{if(r.ok){state.route='login';render();toast(t('verifyDone'));}else toast((r.j&&r.j.error&&r.j.error.message)||t('verifyExpired'))});return;}
   if(e.target.id==='resend-form'){e.preventDefault();const d=new FormData(e.target);sj('/api/v1/auth/resend-verification',{method:'POST',body:JSON.stringify({email:String(d.get('email')||'').trim()})}).then(r=>{if(r.ok)toast(t('resentDone'));else toast((r.j&&r.j.error&&r.j.error.message)||'Error')});return;}
@@ -425,7 +430,7 @@
       const iq=await sj('/api/v1/me/intake');
       window.__ncIntake=(iq.ok&&iq.j&&iq.j.data)||null;
       const pq=await sj('/api/v1/me/progress');
-      if(pq.ok&&pq.j&&pq.j.data)window.__ncProgress={completions:pq.j.data.completions||[],reflections:pq.j.data.reflections||[]};
+      if(pq.ok&&pq.j&&pq.j.data)window.__ncProgress={completions:pq.j.data.completions||[],reflections:pq.j.data.reflections||[],active_plan_id:pq.j.data.active_plan_id||null};
       const aq=await sj('/api/v1/me/recipes');
       if(aq.ok&&Array.isArray(aq.j.data))window.__ncAvailable=aq.j.data;
       const pack=await sj('/api/v1/public/packages');
@@ -434,7 +439,7 @@
       if(oo.ok&&Array.isArray(oo.j.data))window.__ncOrders=oo.j.data;
       const py=await sj('/api/v1/me/pantry');
       if(py.ok&&Array.isArray(py.j.data))window.__ncPantry=py.j.data;
-      if(!(window.__ncIntake&&window.__ncIntake.completed_at)&&!window.__ncIntakeDraft){state.route='onboarding';state.obStep=1;}else if(window.__ncIntake&&window.__ncIntake.completed_at){window.__ncIntakeDraft=null;}
+      if(window.__ncIntake&&window.__ncIntake.completed_at){window.__ncIntakeDraft=null;state.obDraftVals=null;}else{state.route='onboarding';if([1,2,3].indexOf(state.obStep)<0)state.obStep=resumeObStep();}
       window.__ncReady=true;render();conRefresh();msgRefresh();
     }catch(e){}
   }
@@ -452,7 +457,7 @@
         }
       }
       const pq=await sj('/api/v1/me/progress');
-      if(pq.ok&&pq.j&&pq.j.data)window.__ncProgress={completions:pq.j.data.completions||[],reflections:pq.j.data.reflections||[]};
+      if(pq.ok&&pq.j&&pq.j.data)window.__ncProgress={completions:pq.j.data.completions||[],reflections:pq.j.data.reflections||[],active_plan_id:pq.j.data.active_plan_id||null};
       const me2=await sj('/api/v1/me');
       if(me2.ok&&me2.j&&me2.j.data)window.__ncEnts=me2.j.data.entitlements||[];
       const oo=await sj('/api/v1/billing/orders');
@@ -467,12 +472,18 @@
   }
   function mondayOfWeek(d){const x=new Date(d);x.setHours(12,0,0,0);const dow=(x.getDay()+6)%7;x.setDate(x.getDate()-dow);return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`}
   function money(minor,cur){const n=(Number(minor)||0)/100;return (cur==='USD'?'$':'')+n.toLocaleString(lang==='es'?'es-US':'en-US',{maximumFractionDigits:n%1?2:0})}
+  function resumeObStep(){try{const it=window.__ncIntake||{};const s1=((it.goals||[]).length>0)||!!it.cultural_prefs;const s2=!!it.shared_meals;return s1?(s2?3:2):1;}catch(_){return 1}}
+  function persistObDraft(){try{const d=window.__ncIntakeDraft||obDraft();state.obDraftVals=JSON.parse(JSON.stringify(d));save();}catch(_){}}
+  function loadAccountState(){try{const s=readState(storeKey());if([1,2,3].indexOf(s.obStep)>=0)state.obStep=s.obStep;if(s.obDraftVals&&typeof s.obDraftVals==='object')window.__ncIntakeDraft=s.obDraftVals;if(s.productInterest==='digital'||s.productInterest==='guided')state.productInterest=s.productInterest;}catch(_){}}
+  const OB_FIELDS={'ob-cultural':'cultural','ob-household':'household','ob-time':'time','ob-skill':'skill','ob-store':'store','ob-cadence':'cadence','ob-budget':'budget','ob-shared':'sharedMeals','ob-likes':'likes','ob-dislikes':'dislikes','ob-allergies':'allergies','ob-picky':'picky','ob-mealprep':'mealPrep'};
+  function syncObInputs(){try{if(state.route!=='onboarding')return;const d=obDraft();let touched=false;for(const id in OB_FIELDS){const el=document.getElementById(id);if(!el)continue;const v=el.type==='checkbox'?!!el.checked:el.value;if(d[OB_FIELDS[id]]!==v){d[OB_FIELDS[id]]=v;touched=true;}}const cb=document.getElementById('ob-consent');if(cb&&d.consent!==!!cb.checked){d.consent=!!cb.checked;touched=true;}if(touched)persistObDraft();}catch(_){}}
   function obDraft(){
     if(!window.__ncIntakeDraft){
       const h=(window.__ncPlan&&window.__ncPlan.household)||{};
       const it=window.__ncIntake||{};
       const arr=v=>Array.isArray(v)?v.join(', '):'';
       window.__ncIntakeDraft={goals:it.goals||[],cultural:it.cultural_prefs||'',likes:arr(it.food_likes),dislikes:arr(it.food_dislikes),allergies:arr(it.allergies),sharedMeals:it.shared_meals||'',picky:it.picky_eaters||'',mealPrep:it.meal_prep||'',consent:!!it.consent_version,household:String(h.household_size||''),time:String(h.cooking_minutes||''),skill:h.skill||'',store:h.store||'',cadence:h.delivery_cadence||'',budget:h.budget_minor!=null?String(Math.round(h.budget_minor/100)):''};
+      try{const pv=state.obDraftVals||{};for(const k of ['goals','cultural','likes','dislikes','allergies','sharedMeals','picky','mealPrep','consent','household','time','skill','store','cadence','budget'])if(pv[k]!==undefined)window.__ncIntakeDraft[k]=pv[k];}catch(_){}
     }
     return window.__ncIntakeDraft;
   }
@@ -634,13 +645,13 @@
     const segs=srvPeriods();state.segment=Math.min(Math.max(0,state.segment),segs.length-1);
     const seg=segs[state.segment];const key=seg.from+'-'+seg.to;
     const G=window.__ncGroceries;
-    if(!G||G.key!==key){window.__ncGroceries={key,loading:true,data:null};sj(`/api/v1/me/groceries?from_day=${seg.from}&to_day=${seg.to}`).then(r=>{if(r.ok&&r.j&&r.j.data&&window.__ncGroceries&&window.__ncGroceries.key===key){window.__ncGroceries={key,data:r.j.data};render()}});}
+    if(!G||G.key!==key){window.__ncGroceries={key,loading:true,data:null,error:null};sj(`/api/v1/me/groceries?from_day=${seg.from}&to_day=${seg.to}`).then(function(r){if(!(window.__ncGroceries&&window.__ncGroceries.key===key))return;if(r.ok&&r.j&&r.j.data){window.__ncGroceries={key,data:r.j.data};}else{window.__ncGroceries={key,data:null,error:((r.j&&r.j.error&&r.j.error.message)||'load-failed')};}render();},function(){if(window.__ncGroceries&&window.__ncGroceries.key===key){window.__ncGroceries={key,data:null,error:'load-failed'};render();}});}
     const data=(window.__ncGroceries&&window.__ncGroceries.data)||null;
     const rows=data?data.items.map(x=>`<div class="shopping-row"><label><input type="checkbox" data-action="srv-pantry" data-id="${x.ingredient_id}" ${x.pantry_applied?'checked':''}><span>${esc(x.name)}${x.unconverted?` <small class="muted">(${pick('no conversion','sin conversión')})</small>`:''}</span></label><span class="qty">${x.pantry_applied&&!Number(x.quantity)?t('pantry'):esc(String(x.quantity))+' '+esc(x.unit)}</span><button class="pantry-btn" data-action="srv-pantry" data-id="${x.ingredient_id}">${x.pantry_applied?t('restore'):t('removeFromList')}</button></div>`).join(''):'';
     return `<div class="page-head"><div><p class="eyebrow">${t('groceryEyebrow')}</p><h1>${t('groceryTitle')}</h1><p class="sub">${t('grocerySub')}</p></div><button class="btn btn-light" data-action="srv-copy">${icon('basket')} ${t('copyList')}</button></div>
     <div class="card card-pad" style="margin-bottom:19px"><div class="card-head"><h2>${t('grocRange')}</h2></div><div class="pill-group">${[['weekly','onceWeek'],['three','everyThree'],['daily','daily']].map(([k,l])=>`<button class="pill ${state.cadence===k?'selected':''}" data-action="srv-cadence" data-val="${k}" aria-pressed="${state.cadence===k}">${t(l)}</button>`).join('')}</div></div>
     <section class="card card-pad"><div class="card-head"><div><h2>${t('needToShop')}</h2><p>${seg.label} · ${pick('serves household of','para un hogar de')} ${data?data.household_size:'…'}</p></div></div><div class="pill-group" style="margin-bottom:20px">${segs.map((p,i)=>`<button class="pill ${state.segment===i?'selected':''}" data-action="srv-segment" data-val="${i}">${p.label}</button>`).join('')}</div>
-    ${data?(rows||`<div class="empty">${t('grocEmpty')}</div>`):`<div class="empty">${t('loading')}</div>`}<p class="tiny muted">${t('groceryNote')}</p></section>`;
+    ${data?(rows||`<div class="empty">${t('grocEmpty')}</div>`):((window.__ncGroceries&&window.__ncGroceries.error)?`<div class="empty">${pick('Could not load this grocery list. Quantities are not shown rather than guessed.','No se pudo cargar esta lista. No se muestran cantidades para no adivinar.')}</div><button class="btn btn-light" data-action="srv-groceries-retry">${icon('refresh')} ${pick('Retry','Reintentar')}</button>`:`<div class="empty">${t('loading')}</div>`)}<p class="tiny muted">${t('groceryNote')}</p></section>`;
   }
   // M5 consultations: server-backed booking. Demo (logged-out) view untouched.
   function conState(){
@@ -760,8 +771,10 @@
   function serverProgress(){
     const conS=conState();
     if(!window.__ncReady||!conS.loaded){conRefresh();return loadingView();}
-    const C=window.__ncProgress.completions||[];
+    const _allC=window.__ncProgress.completions||[];
     const R=window.__ncProgress.reflections||[];
+    const _pid=(window.__ncPlan&&window.__ncPlan.plan&&window.__ncPlan.plan.id)||window.__ncProgress.active_plan_id||null;
+    const C=_pid?_allC.filter(c=>String(c.plan_id)===String(_pid)):[];
     const weekStart=mondayOfWeek(new Date());
     const thisWeek=C.filter(c=>String(c.completed_at||'').slice(0,10)>=weekStart);
     const schedTotal=(window.__ncPlan&&window.__ncPlan.meals)?window.__ncPlan.meals.length:0;

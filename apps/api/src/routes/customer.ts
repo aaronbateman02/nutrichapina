@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { createHash } from 'node:crypto';
 import { query } from '../db.js';
 import { msg } from '../i18n.js';
 import { requireAuth, audit } from '../auth.js';
@@ -15,6 +16,11 @@ const strArr = (max: number, each: number) => z.array(z.string().min(1).max(each
 const strArrO = (max: number, each: number) => z.array(z.string().min(1).max(each)).max(max).optional();
 
 // ---------- onboarding intake ----------
+// Staging-only consent document. No owner-approved legal/medical language
+// exists yet (D01/D10 open), so only this clearly-labeled staging draft is
+// accepted; arbitrary client-supplied versions are rejected and real-customer
+// activation stays disabled by policy.
+export const ACCEPTED_CONSENT_VERSIONS = ['v1-staging'];
 router.get('/intake', async (req, res) => {
   const r = await query('SELECT goals,food_likes,food_dislikes,allergies,cultural_prefs,household_notes,shared_meals,picky_eaters,meal_prep,consent_version,completed_at,updated_at FROM client_intake WHERE client_id=$1', [req.user!.id]);
   res.json({ data: r.rows[0] ?? null, error: null, request_id: req.id });
@@ -37,7 +43,7 @@ router.put('/intake', async (req, res) => {
   if (!p.success) return fail(req, 'invalid_input', 422, res);
   // Merge with the stored row so each onboarding step can save on its own
   // without wiping answers from other steps (resumable onboarding).
-  const cur = await query<{ goals: string[]; food_likes: string[]; food_dislikes: string[]; allergies: string[]; cultural_prefs: string; household_notes: string; shared_meals: string; picky_eaters: string; meal_prep: string; consent_version: string }>('SELECT goals,food_likes,food_dislikes,allergies,cultural_prefs,household_notes,shared_meals,picky_eaters,meal_prep,consent_version FROM client_intake WHERE client_id=$1', [req.user!.id]);
+  const cur = await query<{ goals: string[]; food_likes: string[]; food_dislikes: string[]; allergies: string[]; cultural_prefs: string; household_notes: string; shared_meals: string; picky_eaters: string; meal_prep: string; consent_version: string; completed_at: string | null }>('SELECT goals,food_likes,food_dislikes,allergies,cultural_prefs,household_notes,shared_meals,picky_eaters,meal_prep,consent_version,completed_at FROM client_intake WHERE client_id=$1', [req.user!.id]);
   const c = cur.rows[0] ?? { goals: [], food_likes: [], food_dislikes: [], allergies: [], cultural_prefs: '', household_notes: '', shared_meals: '', picky_eaters: '', meal_prep: '', consent_version: '' };
   const v = p.data;
   const norm = (a: string[] | undefined, fb: string[]) => (a ?? fb).map((x) => String(x).toLowerCase().trim()).filter(Boolean);
@@ -51,6 +57,11 @@ router.put('/intake', async (req, res) => {
   const picky = v.picky_eaters ?? c.picky_eaters;
   const prep = v.meal_prep ?? c.meal_prep;
   const consent = v.consent_version ?? c.consent_version;
+  // Server-side completion gate: completing intake requires an approved
+  // consent version. The client checkbox alone is never sufficient proof.
+  const completing = v.completed === true;
+  const alreadyComplete = (cur.rows[0]?.completed_at ?? null) != null;
+  if (completing && !ACCEPTED_CONSENT_VERSIONS.includes(consent)) return fail(req, 'invalid_input', 422, res);
   await query(
     `INSERT INTO client_intake(client_id,goals,food_likes,food_dislikes,allergies,cultural_prefs,household_notes,shared_meals,picky_eaters,meal_prep,consent_version,completed_at,updated_at)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,CASE WHEN $12 THEN now() ELSE NULL END,now())
@@ -58,6 +69,13 @@ router.put('/intake', async (req, res) => {
     [req.user!.id, goals, likes, dislikes, allergies, cultural, hnotes, shared, picky, prep, consent, v.completed === true],
   );
   await audit(req.user!.id, 'intake', req.user!.id, v.completed === true ? 'complete' : 'update');
+  // Auditable consent record on first completion (D10). Never invents terms:
+  // only the accepted staging draft version is stored.
+  if (completing && !alreadyComplete) {
+    const ipHash = createHash('sha256').update(String((req as unknown as { ip?: string }).ip ?? '')).digest('hex');
+    await query('INSERT INTO consent_events(user_id,document_version,locale,ip_hash) VALUES ($1,$2,$3,$4)',
+      [req.user!.id, consent, req.locale, ipHash]);
+  }
   res.json({ data: { ok: true }, error: null, request_id: req.id });
 });
 
@@ -227,7 +245,11 @@ router.get('/progress', async (req, res) => {
     'SELECT plan_id,day,slot,completed_at FROM meal_completions WHERE client_id=$1 ORDER BY completed_at DESC LIMIT 500', [req.user!.id]);
   const reflections = await query(
     'SELECT week_start,mood,body,created_at FROM habit_reflections WHERE client_id=$1 ORDER BY week_start DESC LIMIT 52', [req.user!.id]);
-  res.json({ data: { completions: completions.rows, reflections: reflections.rows }, error: null, request_id: req.id });
+  // Finding 10: the authoritative active plan id so clients never mix
+  // unrelated historical completions into current-program metrics.
+  const active = await query<{ id: string }>(
+    "SELECT id FROM client_plans WHERE client_id=$1 AND status='active' ORDER BY created_at DESC LIMIT 1", [req.user!.id]);
+  res.json({ data: { completions: completions.rows, reflections: reflections.rows, active_plan_id: active.rows[0]?.id ?? null }, error: null, request_id: req.id });
 });
 
 router.post('/reflections', async (req, res) => {

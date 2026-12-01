@@ -261,6 +261,7 @@ function liveClientDrawer(c){
 const WD=[['Sun','Dom'],['Mon','Lun'],['Tue','Mar'],['Wed','Mié'],['Thu','Jue'],['Fri','Vie'],['Sat','Sáb']];
 const wdName=w=>lang==='es'?WD[w][1]:WD[w][0];
 const mmFmt=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+function practiceToday(){try{const _p=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const _g=k=>{const _f=_p.find(x=>x.type===k);return _f?_f.value:'';};return `${_g('year')}-${_g('month')}-${_g('day')}`}catch(e){return new Date().toISOString().slice(0,10)}}
 const whenFmt=iso=>{try{return new Date(iso).toLocaleString(lang==='es'?'es-US':'en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}catch(e){return iso}};
 const apptStatus=s=>({requested:B('Requested','Solicitada'),confirmed:B('Confirmed','Confirmada'),completed:B('Completed','Completada'),canceled:B('Canceled','Cancelada'),no_show:B('Missed','No asistió')})[s]||s;
 function schedState(){ui.liveSched=ui.liveSched||{provider:null,rules:[],excs:[],appts:[],filter:'upcoming',detail:null,ledger:null,creditClient:null};return ui.liveSched}
@@ -308,7 +309,7 @@ function liveSchedPage(){
   const clientOpts=(sel)=>liveClients.map(c=>`<option value="${c.id}"${c.id===sel?' selected':''}>${escapeHTML(c.display_name||c.email)}</option>`).join('');
   const rules=S.rules.map(r=>`<tr><td>${wdName(r.weekday)}</td><td>${mmFmt(r.start_min)}–${mmFmt(r.end_min)}</td><td>${r.slot_minutes} min</td><td><button class="link-btn" data-action="sched-rule-del" data-id="${r.id}">${B('Remove','Quitar')}</button></td></tr>`).join('');
   const excs=S.excs.map(x=>`<tr><td>${escapeHTML(String(x.day).slice(0,10))}</td><td>${x.kind==='blocked'?B('Blocked','Bloqueado'):B('Open','Abierto')}</td><td>${escapeHTML(x.note||'')}</td><td><button class="link-btn" data-action="sched-exc-del" data-id="${x.id}">${B('Remove','Quitar')}</button></td></tr>`).join('');
-  const _today=new Date().toISOString().slice(0,10);
+  const _today=practiceToday();
   const _isLive=a=>['requested','confirmed'].includes(a.status);
   const _schedToday=S.appts.filter(a=>_isLive(a)&&String(a.start_utc).slice(0,10)===_today).slice().sort((a,b)=>String(a.start_utc).localeCompare(String(b.start_utc)));
   const _schedUpcoming=S.appts.filter(a=>_isLive(a)&&new Date(a.start_utc).getTime()>Date.now()).slice().sort((a,b)=>String(a.start_utc).localeCompare(String(b.start_utc)));
@@ -440,7 +441,7 @@ async function fetchLiveAll(){
 }
 function liveOverview(){
   const S=schedState();const appts=S.appts||[];
-  const todayStr=new Date().toISOString().slice(0,10);
+  const todayStr=practiceToday();
   const isLive=a=>['requested','confirmed'].includes(a.status);
   const todays=appts.filter(a=>isLive(a)&&String(a.start_utc).slice(0,10)===todayStr).sort((x,y)=>String(x.start_utc).localeCompare(String(y.start_utc)));
   const upcoming=appts.filter(a=>isLive(a)&&new Date(a.start_utc).getTime()>Date.now()).sort((x,y)=>String(x.start_utc).localeCompare(String(y.start_utc))).slice(0,5);

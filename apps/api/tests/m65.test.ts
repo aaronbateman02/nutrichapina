@@ -202,4 +202,36 @@ describe('M6.5 full-program groceries', () => {
     // default (3) restored: third open question is allowed again
     expect((await cust.post('/api/v1/me/messages/threads').send({ kind: 'question', topic: 'Q three', body: 'Third?' })).status).toBe(201);
   });
+
+  it('S11 consent gate: completion requires the approved staging version', async () => {
+    const h = await hashPassword('consent-pass-123');
+    const u = await pool.query<{ id: string }>(
+      "INSERT INTO users(email,password_hash,email_verified_at,locale) VALUES ($1,$2,now(),'en') RETURNING id",
+      ['m65consent@example.com', h],
+    );
+    const cid: string = u.rows[0].id;
+    await pool.query('INSERT INTO user_roles(user_id,role) VALUES ($1,$2)', [cid, 'customer']);
+    const c2 = await loginAs('m65consent@example.com', 'consent-pass-123');
+    // no consent at all -> 422, nothing stored
+    expect((await c2.put('/api/v1/me/intake').send({ completed: true })).status).toBe(422);
+    // invented version -> 422, version column untouched
+    expect((await c2.put('/api/v1/me/intake').send({ consent_version: 'v9-final', completed: true })).status).toBe(422);
+    const stored = await c2.get('/api/v1/me/intake');
+    expect(stored.body.data.consent_version).toBe('');
+    // partial saves still work without consent
+    expect((await c2.put('/api/v1/me/intake').send({ goals: ['steady energy'] })).status).toBe(200);
+    // approved staging draft -> 200 + exactly one auditable consent event
+    expect((await c2.put('/api/v1/me/intake').send({ consent_version: 'v1-staging', completed: true })).status).toBe(200);
+    const ev = await pool.query<{ n: string; document_version: string; locale: string }>(
+      'SELECT COUNT(*)::text AS n, MAX(document_version) AS document_version, MAX(locale) AS locale FROM consent_events WHERE user_id=$1',
+      [cid],
+    );
+    expect(ev.rows[0].n).toBe('1');
+    expect(ev.rows[0].document_version).toBe('v1-staging');
+    expect(ev.rows[0].locale).toBe('en');
+    // repeat completion does not duplicate the consent event
+    expect((await c2.put('/api/v1/me/intake').send({ consent_version: 'v1-staging', completed: true })).status).toBe(200);
+    const ev2 = await pool.query<{ n: string }>('SELECT COUNT(*)::text AS n FROM consent_events WHERE user_id=$1', [cid]);
+    expect(ev2.rows[0].n).toBe('1');
+  });
 });
