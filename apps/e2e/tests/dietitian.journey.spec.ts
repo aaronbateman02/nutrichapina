@@ -205,7 +205,7 @@ test.describe('dietitian journey', () => {
     await expect(page.locator('.drawer').first()).toHaveCount(0);
 
     // support reply: draft survives refresh, send creates exactly one reply
-    await gotoRoute(page, /Client messages|Mensajes/i);
+    await gotoRoute(page, /Messages|Mensajes/i);
     await page.locator('[data-action="sched-msg"]').first().click();
     const before6 = await page.locator('.kv').count();
     const draftText = `E2E reply ${Date.now()}`;
@@ -213,7 +213,7 @@ test.describe('dietitian journey', () => {
     await page.reload();
     // the open drawer is not restored by reload; reopening the thread must
     // show the preserved draft (it is stored per-thread in localStorage)
-    await gotoRoute(page, /Client messages|Mensajes/i);
+    await gotoRoute(page, /Messages|Mensajes/i);
     await page.locator('[data-action="sched-msg"]').first().click();
     await expect(page.locator('#staff-msg-form textarea[name="body"]')).toHaveValue(draftText);
     await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => undefined);
@@ -227,7 +227,7 @@ test.describe('dietitian journey', () => {
     await expect(page.locator('.drawer').first()).toHaveCount(0);
 
     // credit adjustment is reflected in the ledger
-    await gotoRoute(page, /Consultation credits|itos/i);
+    await gotoRoute(page, /Credits|Créditos/i);
     const creditValue = await page.locator('#sched-credit-client').evaluate((sel, email) => {
       const opts = Array.from((sel as HTMLSelectElement).options);
       const hit = opts.find((o) => o.text.includes(email) || o.value.includes(email));
