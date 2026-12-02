@@ -96,6 +96,9 @@ base.describe('M7 walmart handoff', () => {
     const qty = page.locator('input[data-shopqty]').first();
     await expect(qty).toBeVisible();
     await qty.fill('2');
+    // Commit the edit (blur) BEFORE clicking Shop: the change handler
+    // re-renders, which would otherwise detach the button mid-click.
+    await qty.press('Tab');
     const skip = page.locator('input[data-action="srv-shop-skip"]').first();
     await expect(skip).toBeVisible();
     // Shop this list builds a validated add-to-cart URL in-page.

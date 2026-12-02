@@ -127,3 +127,26 @@ cache) is implemented and unit/integration-tested (see below); M7.2
   demo seeding, browser coverage of the handoff UX, and the admin
   console status section. Heavier rate limiting and observability
   dashboards are M7.3.
+
+## M7.2 status: customer UX + staff visibility, still no ordering
+
+- Dashboard Groceries tab (signed-in only; demo mode untouched): per-item
+  quantity inputs and skip checkboxes, a "Shop this list at Walmart"
+  button that POSTs adjustments/exclusions to the handoff endpoint, and
+  an in-page result showing the validated add-to-cart link (opens in a
+  new tab; the app never navigates away) plus any unmapped items with a
+  "buy separately" note. EN/ES copy throughout; nothing is ever
+  purchased automatically — the customer confirms everything at Walmart.
+- `GET /api/v1/staff/retailers/status` (administrator/dietitian only):
+  read-only flag state + verified-mapping counts. The practice console
+  Groceries page renders this as a status card and states explicitly
+  that nothing is ordered or paid from the console.
+- API tests grew to 10 (`m7.test.ts` T8–T10): adjustments reshape the
+  cart URL (incl. cache hits on identical adjustments), excluding the
+  only mapped item 422s while the grocery list stays intact, unknown
+  item ids are rejected, and the staff status endpoint is role-gated.
+- Browser spec `apps/e2e/tests/m7-handoff.spec.ts` (isolated test stack,
+  flag on, test DB only): review/adjust/skip/shop flow up to link
+  generation in EN+ES, unknown-item rejection, staff card visibility,
+  customer forbidden from the staff endpoint. Result: PENDING (run in
+  progress on the staging host).
