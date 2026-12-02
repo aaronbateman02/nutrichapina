@@ -5,6 +5,13 @@ import { query } from '../db.js';
 import { msg } from '../i18n.js';
 import { requireAuth, audit } from '../auth.js';
 import { validateRevision } from './catalog.js';
+import {
+  buildWalmartCartUrl,
+  walmartCacheKey,
+  validateWalmartUrl,
+  retailerHandoffEnabled,
+  type ShoppingListRequest,
+} from '../integrations/retailers/index.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -129,19 +136,25 @@ async function convertQty(ingredientId: string, qty: number, fromUnit: string, t
   return null;
 }
 
-router.get('/groceries', async (req, res) => {
-  const p = z.object({
-    from_day: z.coerce.number().int().min(1).max(28).default(1),
-    to_day: z.coerce.number().int().min(1).max(28).default(7),
-  }).safeParse(req.query);
-  if (!p.success || p.data.to_day < p.data.from_day) return fail(req, 'invalid_input', 422, res);
-  const plans = await query<{ id: string }>("SELECT id FROM client_plans WHERE client_id=$1 AND status='active' ORDER BY created_at DESC LIMIT 1", [req.user!.id]);
-  if (!plans.rowCount) return fail(req, 'not_found', 404, res);
-  const hh = await query<{ household_size: number }>('SELECT household_size FROM household_preferences WHERE user_id=$1', [req.user!.id]);
+export interface GroceryItem { ingredient_id: string; name: string; quantity: number; unit: string; category: string; pantry_applied: boolean; unconverted: boolean }
+export interface GroceryList { plan_id: string; programVersionId: string; from_day: number; to_day: number; household_size: number; items: GroceryItem[]; recipeRevisionIds: string[] }
+/**
+ * Shared grocery computation (M7.1). The customer list view AND the
+ * retailer handoff both build from this function, so servings, household
+ * scaling, pantry deductions and substitutions can never drift between
+ * what the customer reviews and what gets shopped. Returns null when the
+ * customer has no active plan. programVersionId carries the assignment
+ * snapshot id (client_plans.id — every assignment inserts a fresh plan
+ * row), so re-assignments bust downstream caches.
+ */
+export async function computeGroceryList(clientId: string, fromDay: number, toDay: number, locale: 'en' | 'es'): Promise<GroceryList | null> {
+  const plans = await query<{ id: string }>("SELECT id FROM client_plans WHERE client_id=$1 AND status='active' ORDER BY created_at DESC LIMIT 1", [clientId]);
+  if (!plans.rowCount) return null;
+  const hh = await query<{ household_size: number }>('SELECT household_size FROM household_preferences WHERE user_id=$1', [clientId]);
   const hhSize = Math.max(1, Math.min(12, Number(hh.rows[0]?.household_size ?? 1)));
   const meals = await query<{ day: number; slot: string; recipe_revision_id: string; servings: number }>(
     'SELECT day,slot,recipe_revision_id,servings FROM client_plan_meals WHERE plan_id=$1 AND day BETWEEN $2 AND $3',
-    [plans.rows[0].id, p.data.from_day, p.data.to_day]);
+    [plans.rows[0].id, fromDay, toDay]);
   const agg = new Map<string, { ingredient_id: string; quantity: number; unit: string }>();
   for (const m of meals.rows) {
     const mult = m.slot === 'dinner' ? hhSize : 1;
@@ -155,10 +168,11 @@ router.get('/groceries', async (req, res) => {
       agg.set(k, cur);
     }
   }
+  const recipeRevisionIds = [...new Set(meals.rows.map((m) => m.recipe_revision_id))];
   const pantry = await query<{ ingredient_id: string; quantity: string; unit: string }>(
-    'SELECT ingredient_id,quantity,unit FROM client_pantry WHERE client_id=$1', [req.user!.id]);
+    'SELECT ingredient_id,quantity,unit FROM client_pantry WHERE client_id=$1', [clientId]);
   const pantryById = new Map(pantry.rows.map((x) => [x.ingredient_id, x]));
-  const out: Record<string, unknown>[] = [];
+  const out: GroceryItem[] = [];
   for (const a of agg.values()) {
     let qty = Math.round(a.quantity * 100) / 100;
     let unconverted = false;
@@ -171,7 +185,7 @@ router.get('/groceries', async (req, res) => {
     const meta = await query<{ canonical_name: string; category: string; name: string | null }>(
       `SELECT i.canonical_name,i.category,t.name FROM ingredients i
        LEFT JOIN ingredient_translations t ON t.ingredient_id=i.id AND t.locale=$2 WHERE i.id=$1`,
-      [a.ingredient_id, req.locale]);
+      [a.ingredient_id, locale]);
     out.push({
       ingredient_id: a.ingredient_id,
       name: meta.rows[0]?.name ?? meta.rows[0]?.canonical_name ?? '?',
@@ -180,8 +194,90 @@ router.get('/groceries', async (req, res) => {
       pantry_applied: !!pan, unconverted,
     });
   }
-  out.sort((x, y) => String((x as { category: string }).category).localeCompare(String((y as { category: string }).category)));
-  res.json({ data: { plan_id: plans.rows[0].id, from_day: p.data.from_day, to_day: p.data.to_day, household_size: hhSize, items: out }, error: null, request_id: req.id });
+  out.sort((x, y) => String(x.category).localeCompare(String(y.category)));
+  return { plan_id: plans.rows[0].id, programVersionId: plans.rows[0].id, from_day: fromDay, to_day: toDay, household_size: hhSize, items: out, recipeRevisionIds };
+}
+
+router.get('/groceries', async (req, res) => {
+  const p = z.object({
+    from_day: z.coerce.number().int().min(1).max(28).default(1),
+    to_day: z.coerce.number().int().min(1).max(28).default(7),
+  }).safeParse(req.query);
+  if (!p.success || p.data.to_day < p.data.from_day) return fail(req, 'invalid_input', 422, res);
+  const list = await computeGroceryList(req.user!.id, p.data.from_day, p.data.to_day, req.locale);
+  if (!list) return fail(req, 'not_found', 404, res);
+  const { recipeRevisionIds: _r, programVersionId: _p, ...rest } = list;
+  void _r; void _p;
+  res.json({ data: rest, error: null, request_id: req.id });
+});
+
+// ---------- retailer handoff (M7.1, Walmart only; gated by env flag) ----------
+// Server builds a validated add-to-cart URL from the SAME computed grocery
+// list the customer reviews (computeGroceryList). No provider calls are
+// made: the URL is deterministic, cacheable, and opened in the customer's
+// own browser. Disabled unless WALMART_HANDOFF_ENABLED=true (staging and
+// production default off; D12 governs commercial activation).
+// In-memory handoff cache keyed by the normalized request (see
+// walmartCacheKey). Stores the full outcome so cached responses are
+// identical to fresh ones. Process-local only.
+const walmartHandoffCache = new Map<string, { url: string; excluded: Array<{ ingredientId: string; reason: string }>; sentCount: number; at: number }>();
+const WALMART_HANDOFF_TTL_MS = 24 * 3600 * 1000;
+/** Test hook: reset the in-memory handoff cache between cases. */
+export function clearWalmartHandoffCache(): void {
+  walmartHandoffCache.clear();
+}
+
+router.post('/groceries/handoff', async (req, res) => {
+  const p = z.object({
+    from_day: z.coerce.number().int().min(1).max(28).default(1),
+    to_day: z.coerce.number().int().min(1).max(28).default(7),
+    provider: z.string().default('walmart'),
+    store_id: z.string().max(64).optional(),
+    ap: z.string().max(128).optional(),
+  }).safeParse(req.body ?? {});
+  if (!p.success || p.data.to_day < p.data.from_day) return fail(req, 'invalid_input', 422, res);
+  if (p.data.provider !== 'walmart' || !retailerHandoffEnabled('walmart')) {
+    return fail(req, 'forbidden', 403, res);
+  }
+  const list = await computeGroceryList(req.user!.id, p.data.from_day, p.data.to_day, req.locale);
+  if (!list) return fail(req, 'not_found', 404, res);
+  const pantryRows = await query('SELECT ingredient_id,quantity,unit FROM client_pantry WHERE client_id=$1 ORDER BY ingredient_id,quantity,unit', [req.user!.id]);
+  const pantryHash = createHash('sha256').update(JSON.stringify(pantryRows.rows)).digest('hex');
+  const handoffReq: ShoppingListRequest = {
+    clientId: req.user!.id,
+    planId: list.plan_id,
+    programVersionId: list.programVersionId,
+    fromDay: list.from_day,
+    toDay: list.to_day,
+    householdSize: list.household_size,
+    locale: req.locale,
+    pantryHash,
+    recipeRevisionIds: list.recipeRevisionIds,
+    items: list.items.map((i) => ({ ingredientId: i.ingredient_id, name: i.name, quantity: i.quantity, unit: i.unit })),
+  };
+  const key = walmartCacheKey(handoffReq);
+  const hit = walmartHandoffCache.get(key);
+  if (hit && Date.now() - hit.at < WALMART_HANDOFF_TTL_MS) {
+    return res.json({ data: { url: hit.url, cached: true, excluded: hit.excluded, sentCount: hit.sentCount }, error: null, request_id: req.id });
+  }
+  const catalog = await query<{ ingredient_id: string; item_id: string; per_unit_qty: string; per_unit: string }>(
+    'SELECT ingredient_id,item_id,per_unit_qty,per_unit FROM retailer_items WHERE provider=$1 AND enabled', ['walmart']);
+  const byId = new Map(catalog.rows.map((r) => [r.ingredient_id, r]));
+  const out = buildWalmartCartUrl(handoffReq, {
+    resolveItem: (id) => {
+      const r = byId.get(id);
+      if (!r) return null;
+      return { itemId: r.item_id, perUnitQty: Number(r.per_unit_qty), perUnit: r.per_unit };
+    },
+    storeId: p.data.store_id,
+    ap: p.data.ap,
+  });
+  if (!out.ok || !out.url) return fail(req, 'invalid_input', 422, res);
+  const safe = validateWalmartUrl(out.url);
+  if (!safe) return fail(req, 'invalid_input', 422, res);
+  walmartHandoffCache.set(key, { url: safe, excluded: out.excluded, sentCount: out.sentCount ?? 0, at: Date.now() });
+  await audit(req.user!.id, 'retailer_handoff', list.plan_id, `walmart ${out.sentCount ?? 0} items`);
+  return res.json({ data: { url: safe, cached: false, excluded: out.excluded, sentCount: out.sentCount }, error: null, request_id: req.id });
 });
 
 router.get('/pantry', async (req, res) => {
