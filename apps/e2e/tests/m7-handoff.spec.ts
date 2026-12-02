@@ -9,6 +9,7 @@
 import { test as base, expect, request as baseRequest } from '@playwright/test';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { BASE, RUN_ID, tag, fileNS } from '../helpers/db';
+import { gotoRoute } from '../helpers/auth';
 import { Client } from 'pg';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -88,9 +89,10 @@ base.describe('M7 walmart handoff', () => {
     await assignSeedProgram(email);
     // The isolated stack runs with WALMART_HANDOFF_ENABLED=true (test only).
     const { ctx, page } = await loginPage(email, PW, browser);
-    await page.goto('/dashboard/?route=groceries');
+    // In-app navigation (the ?route= query only honors login/register).
+    await gotoRoute(page, T('Groceries', 'Compras'));
     // Server list renders (never demo data once signed in).
-    await expect(page.getByText(T('Shopping list|Week', 'Lista de compras|Semana')).first()).toBeVisible({ timeout: 20000 });
+    await expect(page.getByText(T('already organized', 'ya organizadas')).first()).toBeVisible({ timeout: 20000 });
     await expect(page.getByText(/Marisol/).first()).toHaveCount(0);
     // Per-item adjust + skip controls (M7.2) render for a server row.
     const qty = page.locator('input[data-shopqty]').first();
@@ -134,8 +136,12 @@ base.describe('M7 walmart handoff', () => {
     const email = tag('m7staff', NS);
     await registerVerified(email, PW);
     await assignSeedProgram(email);
-    // Staff sees the status card (live session).
+    // Staff sees the status card (live session). The console reads its
+    // language from localStorage at boot, so set it explicitly per project.
     const sctx = await browser.newContext({ baseURL: BASE });
+    if (base.info().project.name === 'desktop-es') {
+      await sctx.addInitScript(() => localStorage.setItem('nutri-admin-lang', 'es'));
+    }
     const spage = await sctx.newPage();
     await spage.goto('/manage/');
     const loginBtn = spage.locator('[data-action="staff-login"]');
@@ -143,8 +149,8 @@ base.describe('M7 walmart handoff', () => {
     await spage.locator('#staff-login-form input[type="email"]').fill(creds().dietEmail);
     await spage.locator('#staff-login-form input[type="password"]').fill(creds().password);
     await spage.locator('#staff-login-form button[type="submit"]').click();
-    await spage.getByText('LIVE - STAFF SESSION').first().waitFor({ timeout: 15000 });
-    await spage.locator('[data-action="navigate"][data-id="groceries"]').click();
+    await spage.getByText(/LIVE - STAFF SESSION|EN VIVO/).first().waitFor({ timeout: 15000 });
+    await gotoRoute(spage, T('Grocery reviews', 'Revisión de compras'));
     await expect(spage.getByText(T('Walmart handoff status', 'Estado de Walmart')).first()).toBeVisible({ timeout: 15000 });
     await expect(spage.getByText(T('Nothing is ordered or paid from this console', 'Nada se pide ni se paga desde esta consola')).first()).toBeVisible();
     await sctx.close();
