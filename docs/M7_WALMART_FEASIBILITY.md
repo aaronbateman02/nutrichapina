@@ -100,6 +100,30 @@ human-verified, not CI-asserted.
 
 **Check completed 2026-12-01 (owner, normal browser): items land in the
 cart from the generated link; no purchase involved.** M7.1 (adapter +
-cache) and M7.2 (customer UX) are unblocked on this basis; automation
-coverage stops at link generation by necessity (bot wall), with this
-human check recorded as the handoff proof.
+cache) is implemented and unit/integration-tested (see below); M7.2
+(customer UX) is next.
+
+## M7.1 status: adapter + cache shipped, tested, unexposed
+
+- `POST /api/v1/me/groceries/handoff` (auth required, retailer allowlist):
+  validates period, requires the `WALMART_HANDOFF_ENABLED` server flag
+  (default off everywhere, including staging), reuses the shared
+  grocery computation (same servings/household/pantry/substitutions as
+  the customer-visible list), resolves ingredients through
+  `retailer_items` (manual, human-verified rows only), builds a
+  validated HTTPS add-to-cart URL, caches per normalized request
+  (24h TTL, in-memory, per-customer key), and writes an audit row.
+  Failures fall back to 4xx with the grocery list itself untouched.
+- Unit tests: `retailers-walmart.test.ts` (8 tests: URL building,
+  pack rounding, unit conversion + flags, exclusions, budgets, URL
+  validation, cache identity/isolation, disabled-by-default).
+- API tests: `m7.test.ts` (7 tests: auth, flag gate, no-plan 404,
+  exact-URL happy path + cache hit, pantry-change cache bust with
+  quantity update, cross-customer isolation, bad inputs, audit trail).
+- Full API suite with M7 included: 12 files, 85 passed (staging host,
+  isolated DB copy). Migration `018_m7_retailer_items.sql` applies cleanly.
+- Deliberately NOT built yet (M7.2): the dashboard Groceries button that
+  calls this endpoint, manual-quantity editing against the link, staging
+  demo seeding, browser coverage of the handoff UX, and the admin
+  console status section. Heavier rate limiting and observability
+  dashboards are M7.3.
