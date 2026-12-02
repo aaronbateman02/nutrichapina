@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { query } from '../db.js';
 import { msg } from '../i18n.js';
 import { requireRole, hashPassword, audit } from '../auth.js';
+import { retailerHandoffEnabled } from '../integrations/retailers/index.js';
 
 const router = Router();
 // Staff area: administrator full access; dietitian read + assigned-scope writes later.
@@ -103,6 +104,25 @@ router.get('/clients/:id/progress', async (req, res) => {
   const reflections = await query('SELECT week_start,mood,body,created_at FROM habit_reflections WHERE client_id=$1 ORDER BY week_start DESC LIMIT 52', [id]);
   await audit(req.user!.id, 'client', id, 'view_progress');
   res.json({ data: { completions: completions.rows, reflections: reflections.rows }, error: null, request_id: req.id });
+});
+
+// ---------- retailer handoff status (M7.2, read-only) ----------
+// Lets staff see whether the Walmart add-to-cart handoff is switched on
+// and how many ingredient mappings are verified, without exposing URLs.
+router.get('/retailers/status', async (req, res) => {
+  const enabled = retailerHandoffEnabled('walmart');
+  const counts = await query<{ total: string; live: string }>(
+    "SELECT COUNT(*)::text AS total, COUNT(*) FILTER (WHERE enabled)::text AS live FROM retailer_items WHERE provider='walmart'");
+  res.json({
+    data: {
+      provider: 'walmart',
+      enabled,
+      mapped_total: Number(counts.rows[0]?.total ?? 0),
+      mapped_enabled: Number(counts.rows[0]?.live ?? 0),
+    },
+    error: null,
+    request_id: req.id,
+  });
 });
 
 export default router;

@@ -64,6 +64,13 @@ async function refreshLiveClients(){
   }catch(e){}
   return false;
 }
+async function fetchLiveRetail(){
+  try{
+    const r=await api('/api/v1/staff/retailers/status');
+    if(r.ok&&r.j&&r.j.data){ui.liveRetail=r.j.data;return true}
+  }catch(e){}
+  return false;
+}
 async function probeSession(){
   try{
     const m=await api('/api/v1/me');
@@ -73,6 +80,7 @@ async function probeSession(){
     if(!await refreshLiveClients())return false;
     try{await fetchLiveCatalog()}catch(e){}
     try{await fetchLivePrograms()}catch(e){}
+    try{await fetchLiveRetail()}catch(e){}
     live={email:m.j.data.user.email,roles:roles};
     return true;
   }catch(e){return false}
@@ -472,8 +480,17 @@ function liveServicesPage(){
   +(items.map(v=>{const l=(v.locale_data||{}).en||{};return '<tr><td><strong>'+escapeHTML(l.name||v.id.slice(0,8))+'</strong></td><td>'+escapeHTML(v.product_type)+'</td><td>'+(v.duration_days==null?B('Credit top-up','Recarga de créditos'):v.duration_days+' '+B('days','días'))+'</td><td>'+(v.credit_grant||0)+'</td><td>'+escapeHTML(String(v.price_minor==null?'—':(v.price_minor/100)+' '+(v.currency||'')))+'</td></tr>'}).join('')||'<tr><td colspan="5" class="empty">'+B('No published packages.','Sin paquetes publicados.')+'</td></tr>')+'</tbody></table></div><div class="notice mt">'+i('shield')+'<div>'+B('Illustrative staging rates from the owner-approved homepage. Final business terms still require owner approval.','Tarifas ilustrativas de staging según la página aprobada. Los términos finales requieren aprobación.')+'</div></div></section>';
 }
 function liveGroceryPage(){
-  return head(B('LOW-FRICTION GROCERY PLANNING','COMPRAS SIN COMPLICACIONES'),B('Grocery reviews','Revisión de compras'),B('No retailer integration is connected, so there are no live grocery exceptions. Manual customer exports remain the workflow.','Sin integración con tiendas, no hay detalles reales. Las exportaciones manuales siguen siendo el flujo.'))
-  +'<section class="card card-pad"><p class="muted">'+B('Demo grocery issues are hidden while signed in.','Los ejemplos de compras están ocultos durante la sesión.')+'</p></section>';
+  const st=ui.liveRetail;
+  if(!st){fetchLiveRetail().then(()=>paint());}
+  const card=st
+    ? '<section class="card card-pad">'+cardTitle(B('Walmart handoff status','Estado de Walmart'),B('Read-only. Mappings are verified by hand.','Solo lectura. Las equivalencias se verifican a mano.'))
+      +'<div class="kv"><label>'+B('Handoff enabled','Conexión activada')+'</label><b>'+(st.enabled?B('On','Activada'):B('Off','Desactivada'))+'</b></div>'
+      +'<div class="kv"><label>'+B('Verified items','Productos verificados')+'</label><b>'+Number(st.mapped_enabled||0)+' / '+Number(st.mapped_total||0)+'</b></div>'
+      +'<div class="notice mt">'+i('basket')+'<div>'+B('Customers review quantities in their own dashboard and open the Walmart cart themselves. Nothing is ordered or paid from this console. Unmapped items are listed separately on the customer receipt.','El cliente revisa cantidades en su portal y abre su propio carrito en Walmart. Nada se pide ni se paga desde esta consola. Los productos sin equivalencia aparecen por separado.')+'</div></div></section>'
+    : '<section class="card card-pad"><p class="muted">'+B('Loading handoff status…','Cargando estado…')+'</p></section>';
+  return head(B('LOW-FRICTION GROCERY PLANNING','COMPRAS SIN COMPLICACIONES'),B('Grocery reviews','Revisión de compras'),B('Manual catalog status for the Walmart handoff. No ordering from this console.','Estado del catálogo manual para Walmart. Sin pedidos desde esta consola.'))
+  +card
+  +'<section class="card card-pad mt"><p class="muted">'+B('Demo grocery issues are hidden while signed in.','Los ejemplos de compras están ocultos durante la sesión.')+'</p></section>';
 }
 function liveSettingsPage(){
   return head(B('PRACTICE SETTINGS','CONFIGURACIÓN'),B('Practice preferences','Preferencias del consultorio'),B('Placeholders only. Nothing here changes live records or billing.','Solo marcadores. Nada aquí cambia registros ni cobros.'))
@@ -482,7 +499,7 @@ function liveSettingsPage(){
 }
 function staffLoginModal(){return `<div class="backdrop modal-back" data-action="close-modal"><section class="modal" role="dialog" aria-modal="true" aria-label="${B('Staff sign in','Acceso del equipo')}" data-stop>${modalHeader(B('Staff sign in (staging)','Acceso del equipo (staging)'),B('Signs into the shared staging database. Production has no sign-in.','Inicia sesion en la base compartida de staging. Produccion no tiene acceso.'))}<form id="staff-login-form"><div class="form-grid"><div class="form-field"><label>Email</label><input name="email" type="email" required autocomplete="username"></div><div class="form-field"><label>${B('Password','Contrasena')}</label><input name="password" type="password" required autocomplete="current-password"></div></div><div class="modal-actions"><button class="btn ghost" type="button" data-action="close-modal">${B('Cancel','Cancelar')}</button><button class="btn" type="submit">${B('Sign in','Entrar')}</button></div></form></section></div>`}
 function staffClientModal(){return `<div class="backdrop modal-back" data-action="close-modal"><section class="modal" role="dialog" aria-modal="true" aria-label="${B('Add customer','Agregar cliente')}" data-stop>${modalHeader(B('Add a staging customer','Agregar cliente de staging'),B('Creates a real account in the staging database only. Share credentials securely.','Crea una cuenta real solo en la base de staging. Comparte el acceso por un canal seguro.'))}<form id="staff-client-form"><div class="form-grid"><div class="form-field"><label>Email</label><input name="email" type="email" required autocomplete="off"></div><div class="form-field"><label>${B('Temporary password (10+ chars)','Contrasena temporal (10+ caracteres)')}</label><input name="password" type="password" required minlength="10" maxlength="128" autocomplete="new-password"></div><div class="form-field"><label>${B('Display name','Nombre')}</label><input name="name" maxlength="120" autocomplete="off"></div></div><div class="modal-actions"><button class="btn ghost" type="button" data-action="close-modal">${B('Cancel','Cancelar')}</button><button class="btn" type="submit">${B('Create account','Crear cuenta')}</button></div></form></section></div>`}
-const ui={page:'overview',menuOpen:false,modal:null,detail:null,detailTab:'profile',filter:'all',search:'',planFilter:'review',apptFilter:'upcoming',messageId:'m1',recipeFilter:'all',groceryFilter:'open',creditClient:'c1',liveDetail:null,liveMsg:null,liveCatalog:null,liveOverviewReady:false,liveSched:null,liveRecipes:[],liveIngredients:[],liveRecipe:null,recipeDraft:null,liveIngredient:null,livePrograms:[],liveProgramId:null,liveProgramVersions:[],liveVersionId:null,liveSlots:[],slotDays:7,slotDraft:{}};
+const ui={page:'overview',menuOpen:false,modal:null,detail:null,detailTab:'profile',filter:'all',search:'',planFilter:'review',apptFilter:'upcoming',messageId:'m1',recipeFilter:'all',groceryFilter:'open',creditClient:'c1',liveDetail:null,liveMsg:null,liveCatalog:null,liveOverviewReady:false,liveSched:null,liveRetail:null,liveRecipes:[],liveIngredients:[],liveRecipe:null,recipeDraft:null,liveIngredient:null,livePrograms:[],liveProgramId:null,liveProgramVersions:[],liveVersionId:null,liveSlots:[],slotDays:7,slotDraft:{}};
 ui.liveDetail=null;
 const client=id=>data.clients.find(c=>c.id===id)||null;const recipe=id=>recipes.find(r=>r.id===id)||recipes[0];const holds=id=>data.appointments.filter(a=>a.client===id&&a.status==='scheduled'&&a.type==='paid').reduce((s,a)=>s+Math.ceil(a.duration/30),0);const available=c=>Math.max(0,c.credits-holds(c.id));
 const statusLabel=s=>({active:B('Active','Activo'),ending:B('Ending soon','Por finalizar'),paused:B('Paused','Pausado'),review:B('Needs approval','Por aprobar'),approved:B('Approved','Aprobado'),revision:B('Needs revision','Requiere cambios'),open:B('Open','Abierto'),resolved:B('Resolved','Resuelto'),scheduled:B('Scheduled','Programada'),completed:B('Completed','Completada'),cancelled:B('Cancelled','Cancelada')})[s]||s;

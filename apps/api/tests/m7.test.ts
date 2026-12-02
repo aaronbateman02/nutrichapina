@@ -190,6 +190,78 @@ describe('M7 Walmart grocery handoff', () => {
       delete process.env.WALMART_HANDOFF_ENABLED;
     }
   });
+
+  it('T8 customer adjustments and exclusions reshape the cart URL', async () => {
+    process.env.WALMART_HANDOFF_ENABLED = 'true';
+    try {
+      // Pantry from T6 still holds 20 eggs; computed net is 120 -> 10 packs.
+      // Customer corrects eggs down to 60 -> ceil(60/12) = 5 packs.
+      const r1 = await custA.post('/api/v1/me/groceries/handoff').send({
+        provider: 'walmart', from_day: 1, to_day: 7,
+        adjustments: [{ ingredient_id: ingEggs, quantity: 60 }],
+      });
+      expect(r1.status).toBe(200);
+      expect(r1.body.data.url).toBe('https://www.walmart.com/sc/cart/addToCart?items=421705528_5');
+      expect(r1.body.data.cached).toBe(false);
+      // Identical adjustment request hits the cache.
+      const r1b = await custA.post('/api/v1/me/groceries/handoff').send({
+        provider: 'walmart', from_day: 1, to_day: 7,
+        adjustments: [{ ingredient_id: ingEggs, quantity: 60 }],
+      });
+      expect(r1b.status).toBe(200);
+      expect(r1b.body.data.cached).toBe(true);
+      expect(r1b.body.data.url).toBe(r1.body.data.url);
+      // Excluding the unmapped pepper drops it from the excluded list.
+      const r2 = await custA.post('/api/v1/me/groceries/handoff').send({
+        provider: 'walmart', from_day: 1, to_day: 7, exclude: [ingPepper],
+      });
+      expect(r2.status).toBe(200);
+      expect(r2.body.data.excluded).toEqual([]);
+      expect(r2.body.data.url).toBe('https://www.walmart.com/sc/cart/addToCart?items=421705528_10');
+      // Excluding the only mapped item leaves nothing shoppable -> 422,
+      // and the grocery list itself is untouched (GET still 200).
+      const r3 = await custA.post('/api/v1/me/groceries/handoff').send({
+        provider: 'walmart', from_day: 1, to_day: 7, exclude: [ingEggs],
+      });
+      expect(r3.status).toBe(422);
+      expect((await custA.get('/api/v1/me/groceries?from_day=1&to_day=7')).status).toBe(200);
+    } finally {
+      delete process.env.WALMART_HANDOFF_ENABLED;
+    }
+  });
+
+  it('T9 adjustments/exclusions for items outside the list are rejected', async () => {
+    process.env.WALMART_HANDOFF_ENABLED = 'true';
+    try {
+      const stranger = '11111111-1111-4111-8111-111111111111';
+      expect((await custA.post('/api/v1/me/groceries/handoff').send({
+        provider: 'walmart', adjustments: [{ ingredient_id: stranger, quantity: 2 }],
+      })).status).toBe(422);
+      expect((await custA.post('/api/v1/me/groceries/handoff').send({
+        provider: 'walmart', exclude: [stranger],
+      })).status).toBe(422);
+      expect((await custA.post('/api/v1/me/groceries/handoff').send({
+        provider: 'walmart', adjustments: [{ ingredient_id: ingEggs, quantity: -1 }],
+      })).status).toBe(422);
+    } finally {
+      delete process.env.WALMART_HANDOFF_ENABLED;
+    }
+  });
+
+  it('T10 staff handoff status is read-only and role-gated', async () => {
+    process.env.WALMART_HANDOFF_ENABLED = 'true';
+    try {
+      const s = await admin.get('/api/v1/staff/retailers/status');
+      expect(s.status).toBe(200);
+      expect(s.body.data.provider).toBe('walmart');
+      expect(s.body.data.enabled).toBe(true);
+      expect(s.body.data.mapped_enabled).toBeGreaterThanOrEqual(1);
+      expect((await diet.get('/api/v1/staff/retailers/status')).status).toBe(200);
+      expect((await custA.get('/api/v1/staff/retailers/status')).status).toBe(403);
+    } finally {
+      delete process.env.WALMART_HANDOFF_ENABLED;
+    }
+  });
 });
 
 async function custId(email: string): Promise<string> {

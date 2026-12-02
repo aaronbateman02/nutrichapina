@@ -234,6 +234,11 @@ router.post('/groceries/handoff', async (req, res) => {
     provider: z.string().default('walmart'),
     store_id: z.string().max(64).optional(),
     ap: z.string().max(128).optional(),
+    // Customer corrections to the computed list. Validated strictly:
+    // ids must belong to THIS list, quantities finite and non-negative.
+    // qty 0 behaves like exclusion (the adapter skips non-positive lines).
+    adjustments: z.array(z.object({ ingredient_id: z.string().uuid(), quantity: z.number().finite().min(0).max(100000) })).max(200).optional(),
+    exclude: z.array(z.string().uuid()).max(200).optional(),
   }).safeParse(req.body ?? {});
   if (!p.success || p.data.to_day < p.data.from_day) return fail(req, 'invalid_input', 422, res);
   if (p.data.provider !== 'walmart' || !retailerHandoffEnabled('walmart')) {
@@ -241,6 +246,16 @@ router.post('/groceries/handoff', async (req, res) => {
   }
   const list = await computeGroceryList(req.user!.id, p.data.from_day, p.data.to_day, req.locale);
   if (!list) return fail(req, 'not_found', 404, res);
+  const listIds = new Set(list.items.map((i) => i.ingredient_id));
+  const excludedIds = new Set(p.data.exclude ?? []);
+  for (const id of excludedIds) if (!listIds.has(id)) return fail(req, 'invalid_input', 422, res);
+  const adjusted = new Map((p.data.adjustments ?? []).map((a) => [a.ingredient_id, a.quantity]));
+  for (const id of adjusted.keys()) if (!listIds.has(id)) return fail(req, 'invalid_input', 422, res);
+  const items = list.items
+    .filter((i) => !excludedIds.has(i.ingredient_id))
+    .map((i) => (adjusted.has(i.ingredient_id)
+      ? { ...i, quantity: adjusted.get(i.ingredient_id) as number }
+      : i));
   const pantryRows = await query('SELECT ingredient_id,quantity,unit FROM client_pantry WHERE client_id=$1 ORDER BY ingredient_id,quantity,unit', [req.user!.id]);
   const pantryHash = createHash('sha256').update(JSON.stringify(pantryRows.rows)).digest('hex');
   const handoffReq: ShoppingListRequest = {
@@ -253,7 +268,9 @@ router.post('/groceries/handoff', async (req, res) => {
     locale: req.locale,
     pantryHash,
     recipeRevisionIds: list.recipeRevisionIds,
-    items: list.items.map((i) => ({ ingredientId: i.ingredient_id, name: i.name, quantity: i.quantity, unit: i.unit })),
+    adjustments: [...adjusted.entries()].map(([id, q]) => ({ ingredientId: id, quantity: q })),
+    excludedIds: [...excludedIds],
+    items: items.map((i) => ({ ingredientId: i.ingredient_id, name: i.name, quantity: i.quantity, unit: i.unit })),
   };
   const key = walmartCacheKey(handoffReq);
   const hit = walmartHandoffCache.get(key);

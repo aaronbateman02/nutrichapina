@@ -32,6 +32,11 @@ export interface ShoppingListRequest {
   /** Recipe revision ids backing the list (substitutions change this). */
   recipeRevisionIds: string[];
   items: ShoppingListItem[];
+  /** Customer corrections applied on top of the computed list (client-side
+   *  review UI). Included in the cache identity; never sent raw. */
+  adjustments?: Array<{ ingredientId: string; quantity: number }>;
+  /** Customer-excluded ingredient ids. Included in the cache identity. */
+  excludedIds?: string[];
 }
 
 export interface ShoppingListResult {
@@ -75,6 +80,8 @@ export function cacheKey(
     locale: req.locale,
     pantryHash: req.pantryHash,
     recipeRevisionIds: [...req.recipeRevisionIds].sort(),
+    adjustments: (req.adjustments ?? []).map((a) => ({ id: a.ingredientId, q: a.quantity })).sort((x, y) => (x.id < y.id ? -1 : 1)),
+    excludedIds: [...(req.excludedIds ?? [])].sort(),
     items: req.items
       .map((i) => ({ id: i.ingredientId, name: i.name, q: i.quantity, u: i.unit }))
       .sort((a, b) => (a.id < b.id ? -1 : 1)),
