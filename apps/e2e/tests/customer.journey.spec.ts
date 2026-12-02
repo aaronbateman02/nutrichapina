@@ -179,11 +179,11 @@ test.describe('customer journey', () => {
       await segments.nth(0).click();
       await segFetch;
     }
-    await expect(page.locator('.shopping-row .qty').first()).toBeVisible();
-    const before = await page.locator('.shopping-row .qty').first().textContent();
+    await expect(page.locator('.shopping-row input[data-shopqty]').first()).toBeVisible();
+    const before = await page.locator('.shopping-row input[data-shopqty]').first().inputValue();
     await page.locator('[data-action="srv-pantry"]').first().click();
     await expect(async () => {
-      const after = await page.locator('.shopping-row .qty').first().textContent();
+      const after = await page.locator('.shopping-row input[data-shopqty]').first().inputValue();
       expect(after).not.toBe(before);
     }).toPass();
 

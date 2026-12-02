@@ -148,5 +148,13 @@ cache) is implemented and unit/integration-tested (see below); M7.2
 - Browser spec `apps/e2e/tests/m7-handoff.spec.ts` (isolated test stack,
   flag on, test DB only): review/adjust/skip/shop flow up to link
   generation in EN+ES, unknown-item rejection, staff card visibility,
-  customer forbidden from the staff endpoint. Result: PENDING (run in
-  progress on the staging host).
+  customer forbidden from the staff endpoint. Result: 9/9 passed
+  (desktop-en, desktop-es, mobile-en) on the staging host 2026-12-02.
+- Seeding note: the shared staging DB holds no catalog to map
+  (0 ingredients; migration 018 deliberately never applied there), so no
+  rows were seeded in shared staging. The spec self-seeds its mapping in
+  the isolated test DB per run (human-verified egg item 421705528) and
+  the teardown removes it. When a real staging catalog exists, seed with:
+  `INSERT INTO retailer_items(provider,ingredient_id,item_id,per_unit_qty,per_unit,note)
+   VALUES ('walmart','<uuid>','<verified-id>',<qty>,'<unit>','human-verified <date>')`
+  — one row per hand-verified item, never bulk.
