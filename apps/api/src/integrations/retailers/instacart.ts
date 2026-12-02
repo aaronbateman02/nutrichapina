@@ -7,7 +7,6 @@
 //   Toolkit version:          20260618_00
 //   Tool:                     INSTACART_CREATE_SHOPPING_LIST_PAGE
 //   @composio/core (for real wiring): 0.32.0
-import { createHash } from 'node:crypto';
 import type {
   ProviderExecutor,
   ShoppingListItem,
@@ -99,27 +98,8 @@ export function validateShoppingUrl(raw: unknown): string | null {
   return u.toString();
 }
 
-/** Deterministic cache identity. Includes the scoping customer but NEVER
- *  leaves the service boundary — only the normalized list is sent out. */
-export function cacheKey(req: ShoppingListRequest): string {
-  const norm = {
-    provider: 'instacart',
-    toolkit: `${INSTACART_TOOLKIT}@${INSTACART_TOOLKIT_VERSION}`,
-    clientId: req.clientId,
-    planId: req.planId,
-    programVersionId: req.programVersionId,
-    fromDay: req.fromDay,
-    toDay: req.toDay,
-    householdSize: req.householdSize,
-    locale: req.locale,
-    pantryHash: req.pantryHash,
-    recipeRevisionIds: [...req.recipeRevisionIds].sort(),
-    items: req.items
-      .map((i) => ({ id: i.ingredientId, name: i.name, q: i.quantity, u: i.unit }))
-      .sort((a, b) => (a.id < b.id ? -1 : 1)),
-  };
-  return createHash('sha256').update(JSON.stringify(norm)).digest('hex');
-}
+/** Re-exported from ./types.js (single definition lives there). */
+export { cacheKey } from './types.js';
 
 /** Tiny in-memory token bucket (per key). Not shared across instances;
  *  documented as a single-instance staging guard (same as auth rateLimit). */

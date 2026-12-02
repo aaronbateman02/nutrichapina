@@ -85,20 +85,21 @@ Interpretation:
   avoid); (b) hand-curated IDs for a bounded staple set, refreshed
   manually; (c) nothing automated.
 
-## Verdict: INCONCLUSIVE pending one human click
+## Verdict: TECHNICALLY VERIFIED by human browser check (2026-12-01)
 
 The scheme is documented and routable, and nothing observed contradicts
-the docs' no-affiliate-needed claim for the `/sc/cart/addToCart` path —
-but no run has yet shown items actually landing in a cart, because
-Walmart challenges automation on these routes. A single human-browser
-check settles it (open link → items in cart → review page, no purchase):
+the docs' no-affiliate-needed claim for the `/sc/cart/addToCart` path.
+A human-driven browser check (owner, normal signed-in browser) confirmed
+items land in the cart from a generated link with no purchase involved.
+Automation cannot reproduce this (bot-walled), so the committed Playwright
+suite covers everything up to link generation; the final click-through is
+human-verified, not CI-asserted.
 
 `https://www.walmart.com/sc/cart/addToCart?items=421705528_1,100966386_1`
 (Great Value eggs 12ct + 18ct — trivial, removable test items.)
 
-**Explicit consent requested before anyone runs it:** opening that link in
-a signed-in browser ADDS those two items to that Walmart account's real
-cart (removable in one click, no purchase involved). Do not run it in a
-way that could check out, and do not use a shared/family account where
-stray items cause confusion. Until that check happens, M7.1 (adapter +
-cache) and M7.2 (customer UX) stay gated.
+**Check completed 2026-12-01 (owner, normal browser): items land in the
+cart from the generated link; no purchase involved.** M7.1 (adapter +
+cache) and M7.2 (customer UX) are unblocked on this basis; automation
+coverage stops at link generation by necessity (bot wall), with this
+human check recorded as the handoff proof.

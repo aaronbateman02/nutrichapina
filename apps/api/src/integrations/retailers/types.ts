@@ -3,6 +3,7 @@
 // caching, but NOTHING outside ingredient names/quantities/units (plus a
 // narrow locale hint) is ever serialized into a provider payload.
 // Allergies, diagnoses, notes, emails, names and account IDs never leave.
+import { createHash } from 'node:crypto';
 export interface ShoppingListItem {
   /** Stable internal ingredient id (DB). Never sent to the provider. */
   ingredientId: string;
@@ -53,3 +54,30 @@ export type ProviderExecutor = (
   tool: string,
   args: Record<string, unknown>,
 ) => Promise<{ data?: unknown; successful?: boolean; error?: unknown }>;
+
+/** Deterministic cache identity shared by all retailer adapters. Includes
+ *  the scoping customer but NEVER leaves the service boundary — only the
+ *  normalized list is sent out. Defaults preserve the Instacart format. */
+export function cacheKey(
+  req: ShoppingListRequest,
+  provider = 'instacart',
+  toolkit = 'INSTACART@20260618_00',
+): string {
+  const norm = {
+    provider,
+    toolkit,
+    clientId: req.clientId,
+    planId: req.planId,
+    programVersionId: req.programVersionId,
+    fromDay: req.fromDay,
+    toDay: req.toDay,
+    householdSize: req.householdSize,
+    locale: req.locale,
+    pantryHash: req.pantryHash,
+    recipeRevisionIds: [...req.recipeRevisionIds].sort(),
+    items: req.items
+      .map((i) => ({ id: i.ingredientId, name: i.name, q: i.quantity, u: i.unit }))
+      .sort((a, b) => (a.id < b.id ? -1 : 1)),
+  };
+  return createHash('sha256').update(JSON.stringify(norm)).digest('hex');
+}
