@@ -86,6 +86,18 @@ tools, and no user-connection mechanism exists. The 15-item fictional
 payload was built and validated client-side (see scaffold + mocked
 tests) but never sent — zero provider calls with side effects were made.
 
+Paths attempted (all against the live API with a working project key):
+direct `tools.execute` pinned to `20260618_00`, to `20261101_00`
+(newest), to `latest` + `dangerouslySkipVersionCheck`, direct execute
+with `connectedAccountId: 'instant_account'`, and the toolkit page's
+recommended session flow (`composio.create` + `session.execute`).
+Every execution attempt ends in the same HTTP 410 retirement error;
+per-tool metadata reports `instant: null` on all four tools, and the
+toolkit exposes no auth-config fields or OAuth flow to connect through.
+Optional confirmatory step (human, dashboard): enable "Instant Toolkits"
+in project Settings and re-check tool Instant flags — current evidence
+(tool-level `null` + wholesale No-Auth retirement) predicts no change.
+
 ## C. Shopping-list runbook (ready; executes once unblocked)
 
 Fictional weekly list (~15–20 lines, synthetic-only, no customer data):
